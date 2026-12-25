@@ -1,64 +1,112 @@
-<!doctype html><html lang="fa" dir="rtl"><head>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#081321"><link rel="manifest" href="manifest.json"><title>AI Trading Pro V3</title>
+<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro - experimental market scanner">
+<link rel="manifest" href="manifest.json"><title>AI Trading Pro V6</title>
 <style>
-:root{color-scheme:dark;--bg:#081321;--p:#122238;--p2:#0b192a;--line:#263c59;--muted:#9aacc3;--green:#32d6a0;--red:#ff7585;--amber:#f0c66e;--blue:#70b2ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf4ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}header{padding:18px 16px;background:#0d1d31;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}h1{font-size:21px;margin:0 0 4px}small,.muted{color:var(--muted)}main{max-width:900px;margin:auto;padding:14px}.controls{display:flex;gap:8px;flex-wrap:wrap}button,select{background:#1b304c;color:#fff;border:1px solid #3a5272;border-radius:10px;padding:10px 12px;font:inherit}button.primary{background:#176bc4;border-color:#3989e6;font-weight:700}button:disabled{opacity:.5}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.stat,.card,.panel{background:var(--p);border:1px solid var(--line);border-radius:14px;padding:12px}.stat span{font-size:12px;color:var(--muted)}.stat b{display:block;font-size:19px;margin-top:3px}.notice{font-size:12px;line-height:1.9;background:#172b43;border-radius:12px;padding:11px;margin:12px 0;color:#d0dced}.status{font-size:13px;color:var(--muted);padding:10px 0}.card{margin:10px 0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.symbol{font-weight:800;font-size:17px}.tag{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:800}.LONG{background:#123d32;color:#65e8b9}.SHORT{background:#4b222d;color:#ff9daa}.WAIT{background:#40361f;color:#f5d58b}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}.metric{background:var(--p2);padding:8px;border-radius:9px;min-width:0}.metric span{display:block;font-size:11px;color:var(--muted)}.metric b{font-size:13px;overflow-wrap:anywhere}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{font-size:11px;background:#203650;color:#d6e5f8;border-radius:20px;padding:4px 8px}.reason{font-size:12px;line-height:1.8;color:#c3d1e4;margin-top:9px}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.foot{font-size:11px;color:var(--muted);line-height:1.8;text-align:center;padding:18px}
-@media(max-width:440px){.grid{grid-template-columns:repeat(2,1fr)}.stat{padding:9px}.stat b{font-size:16px}}
-.journal-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.journal-actions button{font-size:11px;padding:7px 9px}.journal{margin:12px 0}.journal-row{border-top:1px solid var(--line);padding:9px 0;font-size:12px;line-height:1.8}.journal-row b{color:#edf4ff}.journal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.journal-head button{font-size:12px}</style></head><body>
-<header><h1>AI Trading Pro · V5</h1><small>فیلتر ورود + حداقل R:R خالص 1.5 · نسخه آزمایشی</small></header><main>
-<div class="controls"><button class="primary" id="scan">اسکن بازار</button><select id="n"><option value="15">۱۵ ارز</option><option value="30" selected>۳۰ ارز</option><option value="50">۵۰ ارز</option></select></div>
-<div class="status" id="status">برای شروع اسکن بازار را بزنید.</div>
-<div class="stats"><div class="stat"><span>بازار بررسی‌شده</span><b id="m">—</b></div><div class="stat"><span>LONG تأییدشده</span><b id="l">—</b></div><div class="stat"><span>SHORT تأییدشده</span><b id="s">—</b></div></div>
-<div class="notice"><b>تغییر مهم V4:</b> حداقل نسبت سود به ضرر خالص 1.5 شرط اجباری است. محاسبه هزینه فقط تخمینی است و باید با کارمزد و لغزش واقعی حساب شما جایگزین شود.  اگر RSI در محدوده افراطی باشد، قیمت از EMA20 بیش از حد دور باشد، ساختار و روند تایم‌فریم‌های بالاتر هم‌جهت نباشند یا نسبت سود به ضرر پس از هزینه‌ها کافی نباشد، خروجی WAIT می‌شود. هیچ فیلتر ساده‌ای سود را تضمین نمی‌کند.</div>
-<div class="panel journal">
-<div class="journal-head"><b>دفتر ثبت و ارزیابی سیگنال‌ها</b><button id="export">خروجی CSV</button></div>
-<div class="stats"><div class="stat"><span>ثبت‌شده</span><b id="jtotal">0</b></div><div class="stat"><span>سود</span><b id="jwins">0</b></div><div class="stat"><span>ضرر</span><b id="jloss">0</b></div></div>
-<div class="status" id="jstatus">سیگنال‌های LONG و SHORT پس از اسکن در این دفتر ذخیره می‌شوند. نتیجه را فقط پس از وقوع واقعی قیمت ثبت کنید.</div>
-<div id="journalRows"></div>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--muted:#91a1b8;--line:#26354b;--green:#20c997;--red:#ff667a;--yellow:#f6c453}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3fb;font-family:Tahoma,Arial,sans-serif}
+header{padding:18px 16px;background:#101827;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+h1{font-size:21px;margin:0 0 6px}small,.muted{color:var(--muted)}main{max-width:980px;margin:auto;padding:14px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select{background:#20314a;color:#fff;border:1px solid #344a67;border-radius:10px;padding:11px 14px;font-size:14px}
+button.primary{background:#176c59;border-color:#208b70}button:disabled{opacity:.55}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.card,.coin{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px}
+.metric{font-size:21px;font-weight:bold;margin-top:5px}
+.notice{background:#332b16;color:#ffe5a0;border:1px solid #695322;padding:12px;border-radius:10px;line-height:1.7;margin:12px 0}
+.status{padding:4px 9px;border-radius:20px;font-weight:bold;font-size:12px;display:inline-block}
+.long{background:#123d34;color:#6ff0c7}.short{background:#4b202a;color:#ff9baa}.wait{background:#493b1a;color:#ffe09a}
+.coinlist{display:grid;gap:9px;margin-top:12px}.coinhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.coinname{font-weight:bold;font-size:16px}.price{font-variant-numeric:tabular-nums;color:#c5d3e6}
+.details{font-size:13px;line-height:1.8;color:#aebdd0;margin-top:8px}
+.levels{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px}
+.levels span{background:#1b2a40;padding:5px 7px;border-radius:7px}
+.row{display:flex;justify-content:space-between;gap:10px;margin:7px 0}
+input{background:#0d1727;color:white;border:1px solid var(--line);border-radius:8px;padding:9px;width:90px}
+footer{padding:22px;text-align:center;color:var(--muted);font-size:12px}
+@media(min-width:650px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><h1>AI Trading Pro <small>نسخه ۶ آزمایشی</small></h1><small>اسکنر بازار فیوچرز USDT بایننس | فقط تحلیل، بدون معامله خودکار</small></header>
+<main>
+<div class="notice">این نسخه برای آزمایش و آموزش است. سیگنال‌ها تضمین سود نیستند. محاسبات SMC، Order Flow و Volume Profile واقعی/کامل نیستند؛ این نسخه از کندل، EMA، RSI و حجم برای غربال‌گری استفاده می‌کند. قبل از پول واقعی، نتیجه را در حساب آزمایشی بررسی کنید.</div>
+<div class="cards">
+ <div class="card"><small>بازارهای بررسی‌شده</small><div class="metric" id="count">—</div></div>
+ <div class="card"><small>LONG</small><div class="metric" id="longs">—</div></div>
+ <div class="card"><small>SHORT</small><div class="metric" id="shorts">—</div></div>
+ <div class="card"><small>WAIT</small><div class="metric" id="waits">—</div></div>
 </div>
-<div id="results"></div>
-<div class="foot">مبنای تحلیل: کندل‌های عمومی Binance Futures. BOS/FVG و POC فقط تخمینی‌اند. Delta با حجم taker-buy کندل تخمین زده می‌شود، نه Footprint واقعی. این نسخه Heatmap، Absorption یا Order Book history ندارد. کارمزد واقعی حساب شما ممکن است متفاوت باشد.</div>
-</main><script>
-const $=x=>document.getElementById(x),api="https://fapi.binance.com";
-async function get(p){let r=await fetch(api+p);if(!r.ok)throw Error("API "+r.status);return r.json()}
-const num=x=>Number.isFinite(x)?(x>=100?x.toFixed(2):x>=1?x.toFixed(4):x.toPrecision(5)):"—";
-function ema(a,p){let k=2/(p+1),v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){let u=0,d=0;for(let i=a.length-p;i<a.length;i++){let x=a[i]-a[i-1];if(x>0)u+=x;else d-=x}return d===0?100:100-100/(1+u/d)}
-function atr(k,p=14){let t=[];for(let i=1;i<k.length;i++)t.push(Math.max(k[i][2]-k[i][3],Math.abs(k[i][2]-k[i-1][4]),Math.abs(k[i][3]-k[i-1][4])));return t.slice(-p).reduce((a,b)=>a+b,0)/p}
-const H=k=>k.map(x=>+x[2]),L=k=>k.map(x=>+x[3]),C=k=>k.map(x=>+x[4]);
-function structure(k){let h=H(k),l=L(k),c=C(k),ph=[],pl=[];for(let i=2;i<k.length-2;i++){if(h[i]>h[i-1]&&h[i]>h[i-2]&&h[i]>h[i+1]&&h[i]>h[i+2])ph.push(h[i]);if(l[i]<l[i-1]&&l[i]<l[i-2]&&l[i]<l[i+1]&&l[i]<l[i+2])pl.push(l[i])}let hh=ph.at(-1),ll=pl.at(-1),now=c.at(-1);return {bos:hh&&now>hh?"Bullish BOS":ll&&now<ll?"Bearish BOS":"No BOS",sweepH:hh&&h.at(-1)>hh&&now<hh,sweepL:ll&&l.at(-1)<ll&&now>ll}}
-function profile(k){let lo=Math.min(...L(k).slice(-60)),hi=Math.max(...H(k).slice(-60)),n=24,step=(hi-lo)/n||1,v=Array(n).fill(0);k.slice(-60).forEach(x=>{let p=(+x[2]+ +x[3]+ +x[4])/3,i=Math.max(0,Math.min(n-1,Math.floor((p-lo)/step)));v[i]+=+x[5]});return lo+(v.indexOf(Math.max(...v))+.5)*step}
-async function analyze(sym){
-let [k4,k1,k15,k5,oi,fr]=await Promise.all([get(`/fapi/v1/klines?symbol=${sym}&interval=4h&limit=100`),get(`/fapi/v1/klines?symbol=${sym}&interval=1h&limit=100`),get(`/fapi/v1/klines?symbol=${sym}&interval=15m&limit=100`),get(`/fapi/v1/klines?symbol=${sym}&interval=5m&limit=100`),get(`/fapi/v1/openInterest?symbol=${sym}`),get(`/fapi/v1/premiumIndex?symbol=${sym}`)]);
-let c4=C(k4),c1=C(k1),c15=C(k15),c5=C(k5),price=c5.at(-1),a=atr(k5),r=rsi(c5),e20=ema(c5,20),s=structure(k15),poc=profile(k15),delta=k5.slice(-20).reduce((v,x)=>v+2*(+x[9])-(+x[5]),0),fund=+fr.lastFundingRate*100;
-let up4=ema(c4,20)>ema(c4,50),up1=ema(c1,20)>ema(c1,50),down4=!up4,down1=!up1;
-let longOK=up4&&up1&&s.bos==="Bullish BOS"&&r>=48&&r<=68&&Math.abs(price-e20)<=.65*a&&price>poc&&fund<.08;
-let shortOK=down4&&down1&&s.bos==="Bearish BOS"&&r>=32&&r<=52&&Math.abs(price-e20)<=.65*a&&price<poc&&fund>-.08;
-let side=longOK?"LONG":shortOK?"SHORT":"WAIT",entry=price,sl=side==="LONG"?entry-1.5*a:side==="SHORT"?entry+1.5*a:null,tp1=side==="LONG"?entry+2.5*a:side==="SHORT"?entry-2.5*a:null,tp2=side==="LONG"?entry+3.5*a:side==="SHORT"?entry-3.5*a:null,tp3=side==="LONG"?entry+4.5*a:side==="SHORT"?entry-4.5*a:null;
-let feePct=.0004, slippagePct=.0002, risk=side==="WAIT"?0:Math.abs(entry-sl),reward=side==="WAIT"?0:Math.abs(tp1-entry),roundTripCost=entry*(2*feePct+2*slippagePct),rr=side==="WAIT"?0:(reward-roundTripCost)/(risk+roundTripCost);
-if(side!=="WAIT" && rr<1.5) side="WAIT";
-let reasons=[];if(!up4&&!down4)reasons.push("روند 4H نامشخص");else reasons.push("روند 4H "+(up4?"صعودی":"نزولی"));reasons.push("روند 1H "+(up1?"صعودی":"نزولی"));reasons.push(s.bos);reasons.push("RSI: "+r.toFixed(1));reasons.push(Math.abs(price-e20)<=.65*a?"قیمت نزدیک EMA20":"قیمت از EMA20 دور است");reasons.push(price>poc?"بالای POC تقریبی":"پایین POC تقریبی");if(r>68)reasons.push("فیلتر: اشباع خرید");if(r<32)reasons.push("فیلتر: اشباع فروش");if(!longOK&&!shortOK)reasons.push("شرایط ورود کامل نیست؛ WAIT");if((longOK||shortOK)&&rr<1.5)reasons.push("فیلتر نسبت سود به ضرر خالص: کمتر از 1.5؛ WAIT");if((longOK||shortOK)&&rr>=1.5)reasons.push("نسبت سود به ضرر خالص تخمینی بالاتر از حداقل 1.5");
-return {sym,side,price,sl,tp1,tp2,tp3,r,oi:oi.openInterest,fund,poc,delta,rr,reasons};
+<div class="toolbar">
+<button class="primary" id="scan">اسکن بازار</button>
+<button id="refresh">به‌روزرسانی</button>
+<label class="muted">تعداد ارز:
+<select id="limit"><option>20</option><option selected>30</option><option>50</option></select></label>
+<label class="muted">حداقل امتیاز:
+<select id="threshold"><option value="55">55</option><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option></select></label>
+</div>
+<div class="row"><span id="status" class="muted">برای شروع «اسکن بازار» را بزنید.</span><span id="updated" class="muted"></span></div>
+<div id="list" class="coinlist"></div>
+</main>
+<footer>داده عمومی Binance Futures • بدون API Key • بدون دسترسی به دارایی یا سفارش‌گذاری</footer>
+<script>
+const $=id=>document.getElementById(id);
+const api='https://fapi.binance.com';
+const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits: n<1?6:2});
+async function get(path){const r=await fetch(api+path);if(!r.ok)throw Error('خطای دریافت داده از Binance: '+r.status);return r.json()}
+function ema(a,p){if(a.length<p)return null;let k=2/(p+1),v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function rsi(a,p=14){if(a.length<p+1)return 50;let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
+async function candles(sym,tf,n=100){return get(`/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${n}`)}
+function unpack(k){return {c:k.map(x=>+x[4]),o:k.map(x=>+x[1]),h:k.map(x=>+x[2]),l:k.map(x=>+x[3]),v:k.map(x=>+x[5])}}
+function analyze(sym,sets,threshold){
+ const h4=unpack(sets['4h']),h1=unpack(sets['1h']),m15=unpack(sets['15m']),m5=unpack(sets['5m']);
+ const e4=ema(h4.c,20),e1=ema(h1.c,20),e15=ema(m15.c,20),e5=ema(m5.c,9);
+ let bull=0,bear=0,why=[];
+ const add=(cond,up,down,yes,no)=>{if(cond){if(up)bull+=up;if(down)bear+=down;why.push(yes)}else why.push(no)};
+ add(h4.c.at(-1)>e4,18,18,'روند 4H بالای EMA20','روند 4H زیر EMA20');
+ add(h1.c.at(-1)>e1,18,18,'روند 1H بالای EMA20','روند 1H زیر EMA20');
+ add(m15.c.at(-1)>e15,12,12,'قیمت 15M بالای EMA20','قیمت 15M زیر EMA20');
+ const r=rsi(m15.c),r5=rsi(m5.c);
+ if(r>=50&&r<=68){bull+=14;why.push('RSI پانزده‌دقیقه در محدوده متمایل به خرید')}
+ else if(r<=50&&r>=32){bear+=14;why.push('RSI پانزده‌دقیقه در محدوده متمایل به فروش')}
+ else why.push('RSI پانزده‌دقیقه تأیید قوی نمی‌دهد');
+ const vavg=m15.v.slice(-21,-1).reduce((a,b)=>a+b,0)/20, vnow=m15.v.at(-1);
+ if(vnow>vavg*1.15){if(m15.c.at(-1)>m15.o.at(-1))bull+=12;else bear+=12;why.push('حجم کندل اخیر بالاتر از میانگین')}
+ else why.push('حجم هنوز افزایش معنادار ندارد');
+ if(m5.c.at(-1)>e5&&r5>50)bull+=12;
+ if(m5.c.at(-1)<e5&&r5<50)bear+=12;
+ const diff=bull-bear, score=Math.max(bull,bear);
+ let signal='WAIT'; if(score>=threshold&&Math.abs(diff)>=18)signal=diff>0?'LONG':'SHORT';
+ const price=m5.c.at(-1),atr=m5.h.slice(-14).reduce((s,x,i)=>s+(x-m5.l.slice(-14)[i]),0)/14;
+ let entry=price,sl,tp1,tp2,tp3;
+ if(signal==='LONG'){sl=entry-1.3*atr;tp1=entry+1.3*atr;tp2=entry+2*atr;tp3=entry+3*atr}
+ else if(signal==='SHORT'){sl=entry+1.3*atr;tp1=entry-1.3*atr;tp2=entry-2*atr;tp3=entry-3*atr}
+ return {sym,price,signal,score,entry,sl,tp1,tp2,tp3,why,rsi:r,updated:Date.now()};
 }
-function card(x){return `<article class="card"><div class="top"><div><div class="symbol">${x.sym}</div><small>فیلتر چندتایم‌فریمی V3</small></div><span class="tag ${x.side}">${x.side}</span></div><div class="grid"><div class="metric"><span>قیمت مرجع</span><b>${num(x.price)}</b></div><div class="metric"><span>حد ضرر تخمینی</span><b>${num(x.sl)}</b></div><div class="metric"><span>RSI 5M</span><b>${x.r.toFixed(1)}</b></div><div class="metric"><span>هدف ۱</span><b>${num(x.tp1)}</b></div><div class="metric"><span>هدف ۲</span><b>${num(x.tp2)}</b></div><div class="metric"><span>هدف ۳</span><b>${num(x.tp3)}</b></div><div class="metric"><span>Funding</span><b>${x.fund.toFixed(4)}%</b></div><div class="metric"><span>Open Interest</span><b>${Number(x.oi).toLocaleString("en-US",{maximumFractionDigits:2})}</b></div><div class="metric"><span>POC تقریبی</span><b>${num(x.poc)}</b></div></div><div class="chips"><span class="chip">Delta تقریبی: ${num(x.delta)}</span>${x.side!=="WAIT"?`<span class="chip">R:R خالص تخمینی ${x.rr.toFixed(2)}</span>`:""}</div><div class="reason">${x.reasons.join(" · ")}</div>${x.side!=="WAIT"?`<div class="journal-actions"><button onclick="recordSignal('${x.sym}','${x.side}',${x.price},${x.sl},${x.tp1},${x.tp2},${x.tp3})">ثبت این سیگنال</button></div>`:""}</article>`}
-const JOURNAL_KEY="aitp_v5_journal";
-function readJournal(){try{return JSON.parse(localStorage.getItem(JOURNAL_KEY)||"[]")}catch(e){return []}}
-function saveJournal(a){localStorage.setItem(JOURNAL_KEY,JSON.stringify(a));drawJournal()}
-window.recordSignal=function(sym,side,entry,sl,tp1,tp2,tp3){
- let a=readJournal();if(a.some(x=>x.sym===sym&&x.side===side&&x.entry===entry&&x.result==="OPEN")){ $("jstatus").textContent="این سیگنال قبلاً ثبت شده است.";return}
- a.unshift({id:Date.now(),time:new Date().toISOString(),sym,side,entry,sl,tp1,tp2,tp3,result:"OPEN"});
- saveJournal(a);$("jstatus").textContent="سیگنال ثبت شد. بعداً نتیجه را با توجه به قیمت واقعی و ترتیب برخورد به هدف یا حد ضرر انتخاب کنید.";
-};
-window.setResult=function(id,result){let a=readJournal(),x=a.find(v=>v.id===id);if(!x)return;x.result=result;x.closedAt=new Date().toISOString();saveJournal(a)};
-function drawJournal(){
- let a=readJournal(),closed=a.filter(x=>x.result!=="OPEN"),wins=closed.filter(x=>x.result.startsWith("TP")).length,loss=closed.filter(x=>x.result==="SL").length;
- $("jtotal").textContent=a.length;$("jwins").textContent=wins;$("jloss").textContent=loss;
- $("journalRows").innerHTML=a.slice(0,30).map(x=>`<div class="journal-row"><b>${x.sym} ${x.side}</b> · ورود ${num(x.entry)} · ${new Date(x.time).toLocaleString("fa-IR")}<br>وضعیت: ${x.result==="OPEN"?"باز":x.result}
-${x.result==="OPEN"?`<div class="journal-actions"><button onclick="setResult(${x.id},'TP1')">هدف ۱</button><button onclick="setResult(${x.id},'TP2')">هدف ۲</button><button onclick="setResult(${x.id},'TP3')">هدف ۳</button><button onclick="setResult(${x.id},'SL')">حد ضرر</button><button onclick="setResult(${x.id},'BE')">سر به سر</button></div>`:""}</div>`).join("")||"هنوز سیگنالی ثبت نشده است.";
+async function scan(){
+ $('scan').disabled=true;$('status').textContent='در حال دریافت بازارها و بررسی تایم‌فریم‌ها…';$('list').innerHTML='';
+ try{
+  const [info,tickers]=await Promise.all([get('/fapi/v1/exchangeInfo'),get('/fapi/v1/ticker/24hr')]);
+  const valid=new Set(info.symbols.filter(s=>s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.status==='TRADING').map(s=>s.symbol));
+  const top=tickers.filter(t=>valid.has(t.symbol)).sort((a,b)=>+b.quoteVolume-(+a.quoteVolume)).slice(0,+$('limit').value);
+  let results=[];
+  for(let i=0;i<top.length;i+=5){
+   const batch=top.slice(i,i+5);
+   const part=await Promise.all(batch.map(async t=>{
+    try{const sets={};for(const tf of ['4h','1h','15m','5m'])sets[tf]=await candles(t.symbol,tf,100);return analyze(t.symbol,sets,+$('threshold').value)}
+    catch(e){return {sym:t.symbol,error:e.message}}}));
+   results.push(...part);$('status').textContent=`بررسی ${Math.min(i+5,top.length)} از ${top.length} ارز…`;
+  }
+  results.sort((a,b)=>(b.score||0)-(a.score||0));
+  const good=results.filter(x=>x.signal==='LONG'||x.signal==='SHORT');
+  $('count').textContent=results.length;$('longs').textContent=results.filter(x=>x.signal==='LONG').length;$('shorts').textContent=results.filter(x=>x.signal==='SHORT').length;$('waits').textContent=results.filter(x=>x.signal==='WAIT').length;
+  $('list').innerHTML=results.map(x=>x.error?`<div class="coin">${x.sym}: ${x.error}</div>`:`<div class="coin"><div class="coinhead"><span class="coinname">${x.sym}</span><span class="price">${fmt(x.price)}</span><span class="status ${x.signal.toLowerCase()}">${x.signal}</span></div><div class="details">امتیاز: ${x.score}/100 • RSI 15M: ${x.rsi.toFixed(1)}<br>${x.why.join('؛ ')}</div>${x.signal!=='WAIT'?`<div class="levels"><span>Entry ${fmt(x.entry)}</span><span>SL ${fmt(x.sl)}</span><span>TP1 ${fmt(x.tp1)}</span><span>TP2 ${fmt(x.tp2)}</span><span>TP3 ${fmt(x.tp3)}</span></div>`:''}</div>`).join('');
+  $('status').textContent=good.length?'اسکن تمام شد؛ سیگنال‌ها نیازمند تأیید دستی هستند.':'اسکن تمام شد؛ فعلاً شرایط ورود طبق فیلترها کامل نیست.';
+  $('updated').textContent='آخرین بررسی: '+new Date().toLocaleTimeString('fa-IR');
+ }catch(e){$('status').textContent='خطا: '+e.message+' — اتصال اینترنت یا دسترسی به Binance را بررسی کنید.'}
+ finally{$('scan').disabled=false}
 }
-$("export").onclick=()=>{let a=readJournal();if(!a.length){$("jstatus").textContent="هنوز داده‌ای برای خروجی وجود ندارد.";return}let rows=[["time","symbol","side","entry","stop_loss","tp1","tp2","tp3","result"],...a.map(x=>[x.time,x.sym,x.side,x.entry,x.sl,x.tp1,x.tp2,x.tp3,x.result])];let csv=rows.map(r=>r.join(",")).join("\n"),blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="AI_Trading_Pro_signal_journal.csv";link.click();URL.revokeObjectURL(url)};
-drawJournal();
-async function scan(){let b=$("scan");b.disabled=true;$("results").innerHTML="";try{$("status").textContent="دریافت بازارهای دائمی USDT…";let [info,ticks]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr")]);let valid=new Set(info.symbols.filter(s=>s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT"&&s.status==="TRADING").map(s=>s.symbol)),list=ticks.filter(t=>valid.has(t.symbol)).sort((a,b)=>+b.quoteVolume- +a.quoteVolume).slice(0,+$("n").value),out=[];for(let i=0;i<list.length;i++){$("status").textContent=`بررسی ${i+1}/${list.length}: ${list[i].symbol}`;try{out.push(await analyze(list[i].symbol))}catch(e){}}out.sort((a,b)=>(a.side==="WAIT")-(b.side==="WAIT"));$("m").textContent=out.length;$("l").textContent=out.filter(x=>x.side==="LONG").length;$("s").textContent=out.filter(x=>x.side==="SHORT").length;$("results").innerHTML=out.map(card).join("")||"داده‌ای دریافت نشد.";$("status").textContent="اسکن تمام شد. نبود سیگنال، نتیجه معتبر است؛ برای پر کردن فهرست سیگنال تولید نمی‌شود."}catch(e){$("status").textContent="خطا در اتصال: "+e.message}finally{b.disabled=false}}
-$("scan").onclick=scan;if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+$('scan').onclick=scan;$('refresh').onclick=scan;
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
