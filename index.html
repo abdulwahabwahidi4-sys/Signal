@@ -1,112 +1,125 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro - experimental market scanner">
-<link rel="manifest" href="manifest.json"><title>AI Trading Pro V6</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--muted:#91a1b8;--line:#26354b;--green:#20c997;--red:#ff667a;--yellow:#f6c453}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3fb;font-family:Tahoma,Arial,sans-serif}
-header{padding:18px 16px;background:#101827;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
-h1{font-size:21px;margin:0 0 6px}small,.muted{color:var(--muted)}main{max-width:980px;margin:auto;padding:14px}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-button,select{background:#20314a;color:#fff;border:1px solid #344a67;border-radius:10px;padding:11px 14px;font-size:14px}
-button.primary{background:#176c59;border-color:#208b70}button:disabled{opacity:.55}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.card,.coin{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px}
-.metric{font-size:21px;font-weight:bold;margin-top:5px}
-.notice{background:#332b16;color:#ffe5a0;border:1px solid #695322;padding:12px;border-radius:10px;line-height:1.7;margin:12px 0}
-.status{padding:4px 9px;border-radius:20px;font-weight:bold;font-size:12px;display:inline-block}
-.long{background:#123d34;color:#6ff0c7}.short{background:#4b202a;color:#ff9baa}.wait{background:#493b1a;color:#ffe09a}
-.coinlist{display:grid;gap:9px;margin-top:12px}.coinhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.coinname{font-weight:bold;font-size:16px}.price{font-variant-numeric:tabular-nums;color:#c5d3e6}
-.details{font-size:13px;line-height:1.8;color:#aebdd0;margin-top:8px}
-.levels{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px}
-.levels span{background:#1b2a40;padding:5px 7px;border-radius:7px}
-.row{display:flex;justify-content:space-between;gap:10px;margin:7px 0}
-input{background:#0d1727;color:white;border:1px solid var(--line);border-radius:8px;padding:9px;width:90px}
-footer{padding:22px;text-align:center;color:var(--muted);font-size:12px}
-@media(min-width:650px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
-</style></head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08111f">
+<meta name="description" content="AI Trading Pro V7 - Binance Futures market scanner and analysis dashboard">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>AI Trading Pro V7</title>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><h1>AI Trading Pro <small>نسخه ۶ آزمایشی</small></h1><small>اسکنر بازار فیوچرز USDT بایننس | فقط تحلیل، بدون معامله خودکار</small></header>
+<header class="topbar">
+  <div><div class="brand">AI TRADING PRO <span>V7</span></div><div class="sub">تحلیل هوشمند بازار فیوچرز بایننس</div></div>
+  <div class="live"><i></i><span id="connection">در انتظار اتصال</span></div>
+</header>
+<nav class="tabs" aria-label="بخش‌ها">
+  <button class="tab active" data-tab="dashboard">داشبورد</button>
+  <button class="tab" data-tab="scanner">اسکنر بازار</button>
+  <button class="tab" data-tab="news">اخبار</button>
+  <button class="tab" data-tab="whales">نهنگ‌ها</button>
+  <button class="tab" data-tab="risk">مدیریت ریسک</button>
+  <button class="tab" data-tab="about">راهنما</button>
+</nav>
 <main>
-<div class="notice">این نسخه برای آزمایش و آموزش است. سیگنال‌ها تضمین سود نیستند. محاسبات SMC، Order Flow و Volume Profile واقعی/کامل نیستند؛ این نسخه از کندل، EMA، RSI و حجم برای غربال‌گری استفاده می‌کند. قبل از پول واقعی، نتیجه را در حساب آزمایشی بررسی کنید.</div>
-<div class="cards">
- <div class="card"><small>بازارهای بررسی‌شده</small><div class="metric" id="count">—</div></div>
- <div class="card"><small>LONG</small><div class="metric" id="longs">—</div></div>
- <div class="card"><small>SHORT</small><div class="metric" id="shorts">—</div></div>
- <div class="card"><small>WAIT</small><div class="metric" id="waits">—</div></div>
-</div>
-<div class="toolbar">
-<button class="primary" id="scan">اسکن بازار</button>
-<button id="refresh">به‌روزرسانی</button>
-<label class="muted">تعداد ارز:
-<select id="limit"><option>20</option><option selected>30</option><option>50</option></select></label>
-<label class="muted">حداقل امتیاز:
-<select id="threshold"><option value="55">55</option><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option></select></label>
-</div>
-<div class="row"><span id="status" class="muted">برای شروع «اسکن بازار» را بزنید.</span><span id="updated" class="muted"></span></div>
-<div id="list" class="coinlist"></div>
+<section id="dashboard" class="page active">
+  <div class="hero">
+    <div><div class="eyebrow">BINANCE USDⓈ-M FUTURES</div><h1>نمای کلی بازار</h1><p>داده عمومی بازار؛ بدون دسترسی به حساب یا سرمایه شما.</p></div>
+    <button id="refresh" class="primary">به‌روزرسانی بازار</button>
+  </div>
+  <div class="metrics">
+    <article class="metric"><span>جفت‌ارزهای بررسی‌شده</span><strong id="pairsCount">—</strong></article>
+    <article class="metric"><span>فرصت‌های LONG</span><strong class="up" id="longCount">—</strong></article>
+    <article class="metric"><span>فرصت‌های SHORT</span><strong class="down" id="shortCount">—</strong></article>
+    <article class="metric"><span>نیازمند انتظار</span><strong id="waitCount">—</strong></article>
+  </div>
+  <div class="grid two">
+    <article class="panel">
+      <div class="panel-head"><h2>بهترین فرصت‌های شناسایی‌شده</h2><span class="muted">بر اساس امتیاز تکنیکال</span></div>
+      <div id="topSignals" class="empty">برای شروع، بازار را به‌روزرسانی کنید.</div>
+    </article>
+    <article class="panel">
+      <div class="panel-head"><h2>وضعیت منابع داده</h2></div>
+      <ul class="source-list">
+        <li><span>Binance Futures عمومی</span><b id="binanceStatus" class="pill warn">بررسی‌نشده</b></li>
+        <li><span>اخبار زنده</span><b class="pill warn">نیازمند API خبری</b></li>
+        <li><span>داده آن‌چین نهنگ‌ها</span><b class="pill warn">نیازمند منبع آن‌چین</b></li>
+        <li><span>Footprint واقعی</span><b class="pill warn">منبع داده جداگانه لازم است</b></li>
+      </ul>
+      <p class="notice">این برنامه هیچ خبر، تراکنش نهنگ یا داده Order Flow را جعل نمی‌کند. موارد بدون منبع با وضعیت «در دسترس نیست» نمایش داده می‌شوند.</p>
+    </article>
+  </div>
+  <article class="panel">
+    <div class="panel-head"><h2>هشدار ریسک بازار</h2></div>
+    <p id="marketNotice" class="muted">هنوز داده‌ای دریافت نشده است.</p>
+  </article>
+</section>
+
+<section id="scanner" class="page">
+  <div class="hero"><div><div class="eyebrow">MARKET INTELLIGENCE</div><h1>اسکنر قراردادهای USDT</h1><p>اسکن نمادهای فعال Binance USDⓈ-M Futures</p></div></div>
+  <div class="toolbar">
+    <input id="searchSymbol" placeholder="جست‌وجوی نماد مانند BTCUSDT" autocomplete="off">
+    <select id="sortBy"><option value="score">بیشترین امتیاز</option><option value="change">بیشترین تغییر ۲۴ ساعته</option><option value="volume">بیشترین حجم</option></select>
+    <button id="scan" class="primary">اسکن بازار</button>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴س</th><th>حجم USDT</th><th>امتیاز</th><th>نتیجه</th><th></th></tr></thead><tbody id="scannerRows"><tr><td colspan="7" class="empty">برای نمایش داده‌ها اسکن را اجرا کنید.</td></tr></tbody></table></div>
+  <p class="footnote">امتیاز اولیه بر اساس تغییرات قیمت، حجم و تحلیل کندل‌های بسته‌شده است؛ سیگنال قطعی یا توصیه خریدوفروش نیست.</p>
+</section>
+
+<section id="news" class="page">
+  <div class="hero"><div><div class="eyebrow">GLOBAL NEWS INTELLIGENCE</div><h1>اخبار جهان و اقتصاد</h1><p>چارچوب بررسی خبر پیش از معامله</p></div></div>
+  <div class="grid two">
+    <article class="panel"><h2>موضوعات مهم</h2><ul class="plain"><li>فدرال رزرو، نرخ بهره و سخنرانی‌ها</li><li>CPI، PCE، NFP و آمار اشتغال</li><li>ETFهای بیت‌کوین و اتریوم</li><li>قوانین کریپتو و اخبار صرافی‌ها</li><li>جنگ، تحریم و رویدادهای ژئوپلیتیکی</li><li>هک، ورشکستگی و بحران نقدینگی</li></ul></article>
+    <article class="panel"><h2>اتصال منبع خبری</h2><p class="muted">برای خبر زنده باید یک API معتبر و ترجیحاً سرور واسط امن تنظیم شود. کلید خصوصی را داخل این فایل یا GitHub قرار ندهید.</p><div class="pill warn">اخبار زنده متصل نیست</div><p class="notice">تا زمان اتصال منبع، این بخش هیچ پیش‌بینی خبری تولید نمی‌کند. تقویم اقتصادی و زمان رویدادها نیز باید از منبع معتبر دریافت شوند.</p></article>
+  </div>
+</section>
+
+<section id="whales" class="page">
+  <div class="hero"><div><div class="eyebrow">ON-CHAIN INTELLIGENCE</div><h1>ردیابی نهنگ‌ها</h1><p>انتقال بزرگ با خرید یا فروش واقعی یکسان نیست.</p></div></div>
+  <div class="grid two">
+    <article class="panel"><h2>شاخص‌های موردنیاز</h2><ul class="plain"><li>انتقال کیف پول به صرافی و برعکس</li><li>تغییر موجودی کیف پول‌های شناخته‌شده</li><li>انباشت و توزیع احتمالی</li><li>تفکیک انتقال داخلی صرافی‌ها</li><li>Open Interest و Liquidationهای بزرگ</li></ul></article>
+    <article class="panel"><h2>وضعیت داده</h2><div class="pill warn">منبع آن‌چین متصل نیست</div><p class="notice">برای تحلیل معتبر باید API ارائه‌دهنده داده آن‌چین و برچسب آدرس‌های شناخته‌شده متصل شود. انتقال بزرگ به‌تنهایی نشانه خرید یا فروش نیست.</p></article>
+  </div>
+</section>
+
+<section id="risk" class="page">
+  <div class="hero"><div><div class="eyebrow">POSITION SIZING</div><h1>محاسبه مدیریت ریسک</h1><p>محاسبه‌گر آموزشی؛ قبل از معامله اعداد را بررسی کنید.</p></div></div>
+  <article class="panel risk-form">
+    <label>سرمایه حساب (USDT)<input id="capital" type="number" value="100" min="0" step="0.01"></label>
+    <label>ریسک هر معامله (%)<input id="riskPct" type="number" value="1" min="0.1" max="5" step="0.1"></label>
+    <label>قیمت ورود<input id="entry" type="number" placeholder="مثلاً 2500" min="0" step="any"></label>
+    <label>قیمت حد ضرر<input id="stop" type="number" placeholder="مثلاً 2475" min="0" step="any"></label>
+    <button id="calculate" class="primary">محاسبه حجم پوزیشن</button>
+    <div id="riskResult" class="result muted">اطلاعات را وارد کنید.</div>
+  </article>
+  <p class="footnote">محاسبه ساده است و کارمزد، لغزش قیمت، Funding و ریسک لیکوییدشدن را شامل نمی‌شود. در فیوچرز، اهرم بالا خطر لیکوییدشدن را افزایش می‌دهد.</p>
+</section>
+
+<section id="about" class="page">
+  <div class="hero"><div><div class="eyebrow">IMPORTANT</div><h1>راهنما و محدودیت‌ها</h1></div></div>
+  <article class="panel">
+    <h2>چه چیزی واقعاً فعال است؟</h2>
+    <ul class="plain">
+      <li>دریافت اطلاعات عمومی Binance Futures و کندل‌های بازار.</li>
+      <li>محاسبه EMA، RSI، حجم و امتیاز مقدماتی چندتایم‌فریمی.</li>
+      <li>نمایش LONG / SHORT / WAIT به‌عنوان غربال اولیه، نه سیگنال تضمینی.</li>
+      <li>محاسبه‌گر ساده حجم پوزیشن بر اساس ریسک.</li>
+    </ul>
+    <h2>چه چیزی هنوز نیازمند اتصال جداگانه است؟</h2>
+    <ul class="plain">
+      <li>اخبار زنده و تقویم اقتصادی معتبر.</li>
+      <li>داده آن‌چین و ردیابی کیف پول نهنگ‌ها.</li>
+      <li>Footprint، Bid/Ask Delta، Absorption و Liquidation Heatmap واقعی.</li>
+      <li>مدل احتمالاتی کالیبره‌شده و بک‌تست کامل بدون سوگیری آینده‌نگر.</li>
+    </ul>
+    <div class="notice">هیچ درصد احتمالی معتبر یا سود تضمین‌شده‌ای در این نسخه ادعا نمی‌شود. ابتدا در حساب آزمایشی بررسی کنید. این برنامه به حساب Binance شما وصل نمی‌شود و کلید API نمی‌خواهد.</div>
+  </article>
+</section>
 </main>
-<footer>داده عمومی Binance Futures • بدون API Key • بدون دسترسی به دارایی یا سفارش‌گذاری</footer>
-<script>
-const $=id=>document.getElementById(id);
-const api='https://fapi.binance.com';
-const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits: n<1?6:2});
-async function get(path){const r=await fetch(api+path);if(!r.ok)throw Error('خطای دریافت داده از Binance: '+r.status);return r.json()}
-function ema(a,p){if(a.length<p)return null;let k=2/(p+1),v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){if(a.length<p+1)return 50;let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+g/l)}
-async function candles(sym,tf,n=100){return get(`/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${n}`)}
-function unpack(k){return {c:k.map(x=>+x[4]),o:k.map(x=>+x[1]),h:k.map(x=>+x[2]),l:k.map(x=>+x[3]),v:k.map(x=>+x[5])}}
-function analyze(sym,sets,threshold){
- const h4=unpack(sets['4h']),h1=unpack(sets['1h']),m15=unpack(sets['15m']),m5=unpack(sets['5m']);
- const e4=ema(h4.c,20),e1=ema(h1.c,20),e15=ema(m15.c,20),e5=ema(m5.c,9);
- let bull=0,bear=0,why=[];
- const add=(cond,up,down,yes,no)=>{if(cond){if(up)bull+=up;if(down)bear+=down;why.push(yes)}else why.push(no)};
- add(h4.c.at(-1)>e4,18,18,'روند 4H بالای EMA20','روند 4H زیر EMA20');
- add(h1.c.at(-1)>e1,18,18,'روند 1H بالای EMA20','روند 1H زیر EMA20');
- add(m15.c.at(-1)>e15,12,12,'قیمت 15M بالای EMA20','قیمت 15M زیر EMA20');
- const r=rsi(m15.c),r5=rsi(m5.c);
- if(r>=50&&r<=68){bull+=14;why.push('RSI پانزده‌دقیقه در محدوده متمایل به خرید')}
- else if(r<=50&&r>=32){bear+=14;why.push('RSI پانزده‌دقیقه در محدوده متمایل به فروش')}
- else why.push('RSI پانزده‌دقیقه تأیید قوی نمی‌دهد');
- const vavg=m15.v.slice(-21,-1).reduce((a,b)=>a+b,0)/20, vnow=m15.v.at(-1);
- if(vnow>vavg*1.15){if(m15.c.at(-1)>m15.o.at(-1))bull+=12;else bear+=12;why.push('حجم کندل اخیر بالاتر از میانگین')}
- else why.push('حجم هنوز افزایش معنادار ندارد');
- if(m5.c.at(-1)>e5&&r5>50)bull+=12;
- if(m5.c.at(-1)<e5&&r5<50)bear+=12;
- const diff=bull-bear, score=Math.max(bull,bear);
- let signal='WAIT'; if(score>=threshold&&Math.abs(diff)>=18)signal=diff>0?'LONG':'SHORT';
- const price=m5.c.at(-1),atr=m5.h.slice(-14).reduce((s,x,i)=>s+(x-m5.l.slice(-14)[i]),0)/14;
- let entry=price,sl,tp1,tp2,tp3;
- if(signal==='LONG'){sl=entry-1.3*atr;tp1=entry+1.3*atr;tp2=entry+2*atr;tp3=entry+3*atr}
- else if(signal==='SHORT'){sl=entry+1.3*atr;tp1=entry-1.3*atr;tp2=entry-2*atr;tp3=entry-3*atr}
- return {sym,price,signal,score,entry,sl,tp1,tp2,tp3,why,rsi:r,updated:Date.now()};
-}
-async function scan(){
- $('scan').disabled=true;$('status').textContent='در حال دریافت بازارها و بررسی تایم‌فریم‌ها…';$('list').innerHTML='';
- try{
-  const [info,tickers]=await Promise.all([get('/fapi/v1/exchangeInfo'),get('/fapi/v1/ticker/24hr')]);
-  const valid=new Set(info.symbols.filter(s=>s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.status==='TRADING').map(s=>s.symbol));
-  const top=tickers.filter(t=>valid.has(t.symbol)).sort((a,b)=>+b.quoteVolume-(+a.quoteVolume)).slice(0,+$('limit').value);
-  let results=[];
-  for(let i=0;i<top.length;i+=5){
-   const batch=top.slice(i,i+5);
-   const part=await Promise.all(batch.map(async t=>{
-    try{const sets={};for(const tf of ['4h','1h','15m','5m'])sets[tf]=await candles(t.symbol,tf,100);return analyze(t.symbol,sets,+$('threshold').value)}
-    catch(e){return {sym:t.symbol,error:e.message}}}));
-   results.push(...part);$('status').textContent=`بررسی ${Math.min(i+5,top.length)} از ${top.length} ارز…`;
-  }
-  results.sort((a,b)=>(b.score||0)-(a.score||0));
-  const good=results.filter(x=>x.signal==='LONG'||x.signal==='SHORT');
-  $('count').textContent=results.length;$('longs').textContent=results.filter(x=>x.signal==='LONG').length;$('shorts').textContent=results.filter(x=>x.signal==='SHORT').length;$('waits').textContent=results.filter(x=>x.signal==='WAIT').length;
-  $('list').innerHTML=results.map(x=>x.error?`<div class="coin">${x.sym}: ${x.error}</div>`:`<div class="coin"><div class="coinhead"><span class="coinname">${x.sym}</span><span class="price">${fmt(x.price)}</span><span class="status ${x.signal.toLowerCase()}">${x.signal}</span></div><div class="details">امتیاز: ${x.score}/100 • RSI 15M: ${x.rsi.toFixed(1)}<br>${x.why.join('؛ ')}</div>${x.signal!=='WAIT'?`<div class="levels"><span>Entry ${fmt(x.entry)}</span><span>SL ${fmt(x.sl)}</span><span>TP1 ${fmt(x.tp1)}</span><span>TP2 ${fmt(x.tp2)}</span><span>TP3 ${fmt(x.tp3)}</span></div>`:''}</div>`).join('');
-  $('status').textContent=good.length?'اسکن تمام شد؛ سیگنال‌ها نیازمند تأیید دستی هستند.':'اسکن تمام شد؛ فعلاً شرایط ورود طبق فیلترها کامل نیست.';
-  $('updated').textContent='آخرین بررسی: '+new Date().toLocaleTimeString('fa-IR');
- }catch(e){$('status').textContent='خطا: '+e.message+' — اتصال اینترنت یا دسترسی به Binance را بررسی کنید.'}
- finally{$('scan').disabled=false}
-}
-$('scan').onclick=scan;$('refresh').onclick=scan;
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script></body></html>
+<footer>AI Trading Pro V7 • Public market data only • No automated trading</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

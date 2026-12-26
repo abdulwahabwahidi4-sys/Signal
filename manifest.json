@@ -1,11 +1,17 @@
 {
- "name":"AI Trading Pro V6",
- "short_name":"AI Trading Pro",
- "start_url":"./",
- "scope":"./",
- "display":"standalone",
- "background_color":"#0b1220",
- "theme_color":"#101827",
- "description":"Experimental Binance Futures market scanner",
- "icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "name": "AI Trading Pro V7",
+  "short_name": "Trading V7",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#08111f",
+  "theme_color": "#08111f",
+  "description": "Binance Futures public market scanner and analysis dashboard",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
