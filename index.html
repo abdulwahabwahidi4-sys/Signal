@@ -1,125 +1,40 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08111f">
-<meta name="description" content="AI Trading Pro V7 - Binance Futures market scanner and analysis dashboard">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>AI Trading Pro V7</title>
-<link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - تحلیل بازار کریپتو">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div><div class="brand">AI TRADING PRO <span>V7</span></div><div class="sub">تحلیل هوشمند بازار فیوچرز بایننس</div></div>
-  <div class="live"><i></i><span id="connection">در انتظار اتصال</span></div>
-</header>
-<nav class="tabs" aria-label="بخش‌ها">
-  <button class="tab active" data-tab="dashboard">داشبورد</button>
-  <button class="tab" data-tab="scanner">اسکنر بازار</button>
-  <button class="tab" data-tab="news">اخبار</button>
-  <button class="tab" data-tab="whales">نهنگ‌ها</button>
-  <button class="tab" data-tab="risk">مدیریت ریسک</button>
-  <button class="tab" data-tab="about">راهنما</button>
-</nav>
+<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition</small></div><span id="connection" class="pill">در حال بررسی اتصال...</span></header>
 <main>
-<section id="dashboard" class="page active">
-  <div class="hero">
-    <div><div class="eyebrow">BINANCE USDⓈ-M FUTURES</div><h1>نمای کلی بازار</h1><p>داده عمومی بازار؛ بدون دسترسی به حساب یا سرمایه شما.</p></div>
-    <button id="refresh" class="primary">به‌روزرسانی بازار</button>
-  </div>
-  <div class="metrics">
-    <article class="metric"><span>جفت‌ارزهای بررسی‌شده</span><strong id="pairsCount">—</strong></article>
-    <article class="metric"><span>فرصت‌های LONG</span><strong class="up" id="longCount">—</strong></article>
-    <article class="metric"><span>فرصت‌های SHORT</span><strong class="down" id="shortCount">—</strong></article>
-    <article class="metric"><span>نیازمند انتظار</span><strong id="waitCount">—</strong></article>
-  </div>
-  <div class="grid two">
-    <article class="panel">
-      <div class="panel-head"><h2>بهترین فرصت‌های شناسایی‌شده</h2><span class="muted">بر اساس امتیاز تکنیکال</span></div>
-      <div id="topSignals" class="empty">برای شروع، بازار را به‌روزرسانی کنید.</div>
-    </article>
-    <article class="panel">
-      <div class="panel-head"><h2>وضعیت منابع داده</h2></div>
-      <ul class="source-list">
-        <li><span>Binance Futures عمومی</span><b id="binanceStatus" class="pill warn">بررسی‌نشده</b></li>
-        <li><span>اخبار زنده</span><b class="pill warn">نیازمند API خبری</b></li>
-        <li><span>داده آن‌چین نهنگ‌ها</span><b class="pill warn">نیازمند منبع آن‌چین</b></li>
-        <li><span>Footprint واقعی</span><b class="pill warn">منبع داده جداگانه لازم است</b></li>
-      </ul>
-      <p class="notice">این برنامه هیچ خبر، تراکنش نهنگ یا داده Order Flow را جعل نمی‌کند. موارد بدون منبع با وضعیت «در دسترس نیست» نمایش داده می‌شوند.</p>
-    </article>
-  </div>
-  <article class="panel">
-    <div class="panel-head"><h2>هشدار ریسک بازار</h2></div>
-    <p id="marketNotice" class="muted">هنوز داده‌ای دریافت نشده است.</p>
-  </article>
+<section class="hero">
+  <div class="eyebrow">موتور تصمیم‌گیری یکپارچه</div>
+  <h1>FINAL AI SIGNAL</h1>
+  <p>تمام تحلیل‌های قابل‌دسترسی را ترکیب کن و نتیجه نهایی را نشان بده.</p>
+  <button id="run" class="primary">تحلیل جامع بازار و صدور سیگنال نهایی</button>
+  <div id="progress" class="muted" aria-live="polite">برای آغاز تحلیل، دکمه را بزنید.</div>
 </section>
-
-<section id="scanner" class="page">
-  <div class="hero"><div><div class="eyebrow">MARKET INTELLIGENCE</div><h1>اسکنر قراردادهای USDT</h1><p>اسکن نمادهای فعال Binance USDⓈ-M Futures</p></div></div>
-  <div class="toolbar">
-    <input id="searchSymbol" placeholder="جست‌وجوی نماد مانند BTCUSDT" autocomplete="off">
-    <select id="sortBy"><option value="score">بیشترین امتیاز</option><option value="change">بیشترین تغییر ۲۴ ساعته</option><option value="volume">بیشترین حجم</option></select>
-    <button id="scan" class="primary">اسکن بازار</button>
-  </div>
-  <div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴س</th><th>حجم USDT</th><th>امتیاز</th><th>نتیجه</th><th></th></tr></thead><tbody id="scannerRows"><tr><td colspan="7" class="empty">برای نمایش داده‌ها اسکن را اجرا کنید.</td></tr></tbody></table></div>
-  <p class="footnote">امتیاز اولیه بر اساس تغییرات قیمت، حجم و تحلیل کندل‌های بسته‌شده است؛ سیگنال قطعی یا توصیه خریدوفروش نیست.</p>
+<section class="grid">
+  <article class="panel"><h2>وضعیت بازار</h2><div id="marketState">هنوز تحلیل نشده</div></article>
+  <article class="panel"><h2>تعداد قراردادها</h2><div id="symbolsCount">—</div></article>
+  <article class="panel"><h2>آخرین به‌روزرسانی</h2><div id="updated">—</div></article>
 </section>
-
-<section id="news" class="page">
-  <div class="hero"><div><div class="eyebrow">GLOBAL NEWS INTELLIGENCE</div><h1>اخبار جهان و اقتصاد</h1><p>چارچوب بررسی خبر پیش از معامله</p></div></div>
-  <div class="grid two">
-    <article class="panel"><h2>موضوعات مهم</h2><ul class="plain"><li>فدرال رزرو، نرخ بهره و سخنرانی‌ها</li><li>CPI، PCE، NFP و آمار اشتغال</li><li>ETFهای بیت‌کوین و اتریوم</li><li>قوانین کریپتو و اخبار صرافی‌ها</li><li>جنگ، تحریم و رویدادهای ژئوپلیتیکی</li><li>هک، ورشکستگی و بحران نقدینگی</li></ul></article>
-    <article class="panel"><h2>اتصال منبع خبری</h2><p class="muted">برای خبر زنده باید یک API معتبر و ترجیحاً سرور واسط امن تنظیم شود. کلید خصوصی را داخل این فایل یا GitHub قرار ندهید.</p><div class="pill warn">اخبار زنده متصل نیست</div><p class="notice">تا زمان اتصال منبع، این بخش هیچ پیش‌بینی خبری تولید نمی‌کند. تقویم اقتصادی و زمان رویدادها نیز باید از منبع معتبر دریافت شوند.</p></article>
-  </div>
+<section class="panel result">
+ <div class="result-head"><div><div class="eyebrow">تصمیم نهایی سیستم</div><h2 id="decision">WAIT</h2></div><div id="confidence" class="score">—</div></div>
+ <p id="summary">هنوز سیگنالی تولید نشده است.</p>
+ <div class="details">
+  <div><label>نماد</label><b id="symbol">—</b></div><div><label>قیمت مرجع</label><b id="price">—</b></div>
+  <div><label>جهت</label><b id="direction">—</b></div><div><label>کیفیت ورود</label><b id="entryQuality">—</b></div>
+  <div><label>حد ضرر تخمینی</label><b id="sl">—</b></div><div><label>هدف ۱ تخمینی</label><b id="tp1">—</b></div>
+ </div>
+ <p class="warning">این نسخه ابزار تحلیلی آزمایشی است، نه توصیه مالی. تا زمان اعتبارسنجی مستقل، برای معامله واقعی به آن اتکا نکنید.</p>
 </section>
-
-<section id="whales" class="page">
-  <div class="hero"><div><div class="eyebrow">ON-CHAIN INTELLIGENCE</div><h1>ردیابی نهنگ‌ها</h1><p>انتقال بزرگ با خرید یا فروش واقعی یکسان نیست.</p></div></div>
-  <div class="grid two">
-    <article class="panel"><h2>شاخص‌های موردنیاز</h2><ul class="plain"><li>انتقال کیف پول به صرافی و برعکس</li><li>تغییر موجودی کیف پول‌های شناخته‌شده</li><li>انباشت و توزیع احتمالی</li><li>تفکیک انتقال داخلی صرافی‌ها</li><li>Open Interest و Liquidationهای بزرگ</li></ul></article>
-    <article class="panel"><h2>وضعیت داده</h2><div class="pill warn">منبع آن‌چین متصل نیست</div><p class="notice">برای تحلیل معتبر باید API ارائه‌دهنده داده آن‌چین و برچسب آدرس‌های شناخته‌شده متصل شود. انتقال بزرگ به‌تنهایی نشانه خرید یا فروش نیست.</p></article>
-  </div>
-</section>
-
-<section id="risk" class="page">
-  <div class="hero"><div><div class="eyebrow">POSITION SIZING</div><h1>محاسبه مدیریت ریسک</h1><p>محاسبه‌گر آموزشی؛ قبل از معامله اعداد را بررسی کنید.</p></div></div>
-  <article class="panel risk-form">
-    <label>سرمایه حساب (USDT)<input id="capital" type="number" value="100" min="0" step="0.01"></label>
-    <label>ریسک هر معامله (%)<input id="riskPct" type="number" value="1" min="0.1" max="5" step="0.1"></label>
-    <label>قیمت ورود<input id="entry" type="number" placeholder="مثلاً 2500" min="0" step="any"></label>
-    <label>قیمت حد ضرر<input id="stop" type="number" placeholder="مثلاً 2475" min="0" step="any"></label>
-    <button id="calculate" class="primary">محاسبه حجم پوزیشن</button>
-    <div id="riskResult" class="result muted">اطلاعات را وارد کنید.</div>
-  </article>
-  <p class="footnote">محاسبه ساده است و کارمزد، لغزش قیمت، Funding و ریسک لیکوییدشدن را شامل نمی‌شود. در فیوچرز، اهرم بالا خطر لیکوییدشدن را افزایش می‌دهد.</p>
-</section>
-
-<section id="about" class="page">
-  <div class="hero"><div><div class="eyebrow">IMPORTANT</div><h1>راهنما و محدودیت‌ها</h1></div></div>
-  <article class="panel">
-    <h2>چه چیزی واقعاً فعال است؟</h2>
-    <ul class="plain">
-      <li>دریافت اطلاعات عمومی Binance Futures و کندل‌های بازار.</li>
-      <li>محاسبه EMA، RSI، حجم و امتیاز مقدماتی چندتایم‌فریمی.</li>
-      <li>نمایش LONG / SHORT / WAIT به‌عنوان غربال اولیه، نه سیگنال تضمینی.</li>
-      <li>محاسبه‌گر ساده حجم پوزیشن بر اساس ریسک.</li>
-    </ul>
-    <h2>چه چیزی هنوز نیازمند اتصال جداگانه است؟</h2>
-    <ul class="plain">
-      <li>اخبار زنده و تقویم اقتصادی معتبر.</li>
-      <li>داده آن‌چین و ردیابی کیف پول نهنگ‌ها.</li>
-      <li>Footprint، Bid/Ask Delta، Absorption و Liquidation Heatmap واقعی.</li>
-      <li>مدل احتمالاتی کالیبره‌شده و بک‌تست کامل بدون سوگیری آینده‌نگر.</li>
-    </ul>
-    <div class="notice">هیچ درصد احتمالی معتبر یا سود تضمین‌شده‌ای در این نسخه ادعا نمی‌شود. ابتدا در حساب آزمایشی بررسی کنید. این برنامه به حساب Binance شما وصل نمی‌شود و کلید API نمی‌خواهد.</div>
-  </article>
-</section>
+<section class="panel"><h2>بهترین فرصت‌های بررسی‌شده</h2><div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>حجم USDT</th><th>جهت اولیه</th><th>امتیاز</th></tr></thead><tbody id="rows"><tr><td colspan="6">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div></section>
+<section class="panel"><h2>وضعیت موتورهای V8</h2><p class="muted">وضعیت واقعی قابلیت‌ها نمایش داده می‌شود؛ ماژول‌های هنوز پیاده‌سازی‌نشده فعال وانمود نمی‌شوند.</p><div id="engines" class="engine-grid"></div></section>
+<section class="panel"><h2>قواعد استفاده</h2><ul><li>اتصال فقط به API عمومی بازار؛ بدون API Key و Secret.</li><li>هیچ معامله یا برداشتی انجام نمی‌شود.</li><li>داده قدیمی یا ناقص باید با هشدار مشخص شود.</li><li>LONG/SHORT فقط پس از عبور از فیلترها؛ در غیر آن WAIT.</li></ul></section>
 </main>
-<footer>AI Trading Pro V7 • Public market data only • No automated trading</footer>
-<div id="toast" role="status" aria-live="polite"></div>
+<footer>AI Trading Pro V8 · نسخه پایه قابل آزمایش · تصمیم معامله با کاربر است.</footer>
 <script src="app.js"></script>
-</body>
-</html>
+</body></html>
