@@ -2,51 +2,32 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - Phase 2">
+<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - Phase 3">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition · Phase 2</small></div><span id="connection" class="pill">در انتظار اتصال</span></header>
+<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition · Phase 3</small></div><span id="connection" class="pill">در انتظار اتصال</span></header>
 <main>
-<section class="hero">
- <div class="eyebrow">موتور تصمیم‌گیری یکپارچه · ارتقای مرحله دوم</div>
- <h1>FINAL AI SIGNAL</h1>
- <p>اسکن بازار، چندتایم‌فریم و فیلترهای مقدماتی ورود. موتور ساختار بازار نیز جداگانه بررسی می‌شود.</p>
- <button id="run" class="primary">اجرای تحلیل جامع و صدور نتیجه نهایی</button>
- <div id="progress" class="muted" aria-live="polite">برای شروع، دکمه را فشار دهید.</div>
-</section>
+<section class="hero"><div class="eyebrow">موتور تصمیم‌گیری یکپارچه · مرحله سوم</div><h1>FINAL AI SIGNAL</h1>
+<p>اسکن بازار، چندتایم‌فریم، ساختار بازار و Volume Profile تخمینی در یک ارزیابی هماهنگ.</p>
+<button id="run" class="primary">اجرای تحلیل جامع و صدور نتیجه نهایی</button><div id="progress" class="muted" aria-live="polite">برای شروع، دکمه را فشار دهید.</div></section>
 <section class="grid">
- <article class="panel"><h2>قراردادهای فعال</h2><div id="symbolsCount">—</div></article>
- <article class="panel"><h2>قراردادهای تحلیل عمیق</h2><div id="deepCount">—</div></article>
- <article class="panel"><h2>آخرین به‌روزرسانی</h2><div id="updated">—</div></article>
-</section>
-<section class="panel result">
- <div class="result-head"><div><div class="eyebrow">تصمیم نهایی سیستم</div><h2 id="decision" class="wait">WAIT</h2></div><div id="confidence" class="score">—</div></div>
- <p id="summary">هنوز تحلیلی اجرا نشده است.</p>
- <div class="details">
-  <div><label>نماد</label><b id="symbol">—</b></div><div><label>قیمت مرجع</label><b id="price">—</b></div>
-  <div><label>جهت روند</label><b id="direction">—</b></div><div><label>کیفیت ورود</label><b id="entryQuality">—</b></div>
-  <div><label>حد ضرر محاسباتی</label><b id="sl">—</b></div><div><label>هدف اول</label><b id="tp1">—</b></div>
-  <div><label>هدف دوم</label><b id="tp2">—</b></div><div><label>هدف سوم</label><b id="tp3">—</b></div>
-  <div><label>نسبت ریسک به بازده تا هدف اول</label><b id="rr">—</b></div><div><label>انقضای تحلیل</label><b id="expiry">—</b></div>
- </div>
- <p id="evidence" class="muted"></p>
- <p class="warning">این نسخه ابزار آزمایشی است، نه توصیه مالی. امتیاز، احتمال موفقیت یا تضمین سود نیست. تا انجام بک‌تست و اعتبارسنجی مستقل، برای معامله واقعی به آن اتکا نکنید.</p>
-</section>
+<article class="panel"><h2>قراردادهای فعال</h2><div id="symbolsCount">—</div></article>
+<article class="panel"><h2>قراردادهای تحلیل عمیق</h2><div id="deepCount">—</div></article>
+<article class="panel"><h2>آخرین به‌روزرسانی</h2><div id="updated">—</div></article></section>
+<section class="panel result"><div class="result-head"><div><div class="eyebrow">تصمیم نهایی سیستم</div><h2 id="decision" class="wait">WAIT</h2></div><div id="confidence" class="score">—</div></div>
+<p id="summary">هنوز تحلیلی اجرا نشده است.</p><div class="details">
+<div><label>نماد</label><b id="symbol">—</b></div><div><label>قیمت مرجع</label><b id="price">—</b></div><div><label>جهت روند</label><b id="direction">—</b></div><div><label>کیفیت ورود</label><b id="entryQuality">—</b></div>
+<div><label>حد ضرر محاسباتی</label><b id="sl">—</b></div><div><label>هدف اول</label><b id="tp1">—</b></div><div><label>هدف دوم</label><b id="tp2">—</b></div><div><label>هدف سوم</label><b id="tp3">—</b></div>
+<div><label>نسبت ریسک به بازده تا هدف اول</label><b id="rr">—</b></div><div><label>انقضای تحلیل</label><b id="expiry">—</b></div></div>
+<p id="evidence" class="muted"></p><p class="warning">این نسخه آزمایشی است. امتیاز فنی احتمال موفقیت نیست. Volume Profile از OHLCV کندل تخمین زده می‌شود و جایگزین پروفایل مبتنی بر معاملات واقعی نیست. تا بک‌تست و Paper Trading، برای معامله واقعی استفاده نکنید.</p></section>
 <section class="panel"><h2>فرصت‌های برتر بررسی‌شده</h2><div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>جهت</th><th>امتیاز فنی</th><th>وضعیت ورود</th></tr></thead><tbody id="rows"><tr><td colspan="6">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div></section>
-<section class="panel" id="smc-panel">
- <h2>موتور ساختار بازار SMC · مرحله دوم</h2>
- <p class="muted">تحلیل کندلی آزمایشی روی ۱۰ قرارداد پرحجم: BOS/CHoCH، FVG، Order Block، سقف/کف نقدینگی و Stop Hunt. این خروجی هنوز به سیگنال نهایی متصل نشده است.</p>
- <div id="smc-status" class="muted">پس از اجرای تحلیل، بررسی ساختار بازار آغاز می‌شود.</div>
- <div class="table-wrap"><table><thead><tr><th>نماد</th><th>ساختار</th><th>FVG</th><th>Order Block</th><th>نقدینگی</th><th>Stop Hunt</th></tr></thead><tbody id="smc-rows"><tr><td colspan="6">منتظر اجرا...</td></tr></tbody></table></div>
- <p class="warning">تشخیص‌ها از OHLCV کندل استخراج می‌شوند و جایگزین داده واقعی دفتر سفارش، Footprint یا جریان سفارشات نیستند. هر الگو نیازمند بررسی نمودار و آزمون تاریخی است.</p>
-</section>
-<section class="panel"><h2>وضعیت قابلیت‌های V8</h2><p class="muted">وضعیت هر موتور باید با میزان پیاده‌سازی واقعی آن مطابقت داشته باشد.</p><div id="engines" class="engine-grid"></div></section>
+<section class="panel" id="smc-panel"><h2>موتور ساختار بازار SMC</h2><p class="muted">BOS/CHoCH، FVG، Order Block، نقدینگی و Stop Hunt از کندل‌های 15M؛ تشخیص‌ها تقریبی‌اند.</p><div id="smc-status" class="muted">پس از اجرا...</div><div class="table-wrap"><table><thead><tr><th>نماد</th><th>ساختار</th><th>FVG</th><th>Order Block</th><th>نقدینگی</th><th>Stop Hunt</th></tr></thead><tbody id="smc-rows"><tr><td colspan="6">منتظر اجرا...</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Volume Profile تخمینی</h2><p class="muted">پروفایل حجمی از قیمت میانگین هر کندل 15M و حجم آن ساخته می‌شود؛ POC/VAH/VAL تخمینی هستند.</p><div id="vp-status" class="muted">پس از اجرا...</div><div class="details"><div><label>POC</label><b id="vp-poc">—</b></div><div><label>VAH</label><b id="vp-vah">—</b></div><div><label>VAL</label><b id="vp-val">—</b></div><div><label>موقعیت قیمت نسبت به POC</label><b id="vp-position">—</b></div></div></section>
+<section class="panel"><h2>وضعیت قابلیت‌های V8</h2><p class="muted">وضعیت‌ها بر اساس پیاده‌سازی واقعی این مرحله نمایش داده می‌شوند.</p><div id="engines" class="engine-grid"></div></section>
 <section class="panel"><h2>سلامت داده و محدودیت‌ها</h2><ul id="health"><li>پس از اجرای تحلیل، وضعیت منابع نمایش داده می‌شود.</li></ul></section>
-<section class="panel"><h2>امنیت</h2><ul><li>فقط API عمومی Binance USD-M Futures استفاده می‌شود.</li><li>API Key و Secret دریافت یا ذخیره نمی‌شود.</li><li>هیچ معامله خودکار، برداشت یا دسترسی حساب وجود ندارد.</li><li>داده ناقص یا ناسازگار باید به WAIT منجر شود.</li></ul></section>
-</main>
-<footer>AI Trading Pro V8 · مرحله دوم · تصمیم نهایی معامله با کاربر است.</footer>
-<script src="app.js"></script>
-<script src="phase2-structure.js"></script>
+<section class="panel"><h2>امنیت</h2><ul><li>فقط API عمومی Binance USD-M Futures استفاده می‌شود.</li><li>API Key/Secret دریافت یا ذخیره نمی‌شود.</li><li>هیچ معامله خودکار یا برداشت وجود ندارد.</li><li>در نبود هم‌جهتی شواهد، نتیجه WAIT خواهد بود.</li></ul></section>
+</main><footer>AI Trading Pro V8 · مرحله سوم · تصمیم نهایی معامله با کاربر است.</footer>
+<script src="app.js"></script><script src="phase2-structure.js"></script><script src="phase3-integrated.js"></script>
 </body></html>
