@@ -2,39 +2,43 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - تحلیل بازار کریپتو">
+<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - Phase 1">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition</small></div><span id="connection" class="pill">در حال بررسی اتصال...</span></header>
+<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition · Phase 1</small></div><span id="connection" class="pill">در انتظار اتصال</span></header>
 <main>
 <section class="hero">
-  <div class="eyebrow">موتور تصمیم‌گیری یکپارچه</div>
-  <h1>FINAL AI SIGNAL</h1>
-  <p>تمام تحلیل‌های قابل‌دسترسی را ترکیب کن و نتیجه نهایی را نشان بده.</p>
-  <button id="run" class="primary">تحلیل جامع بازار و صدور سیگنال نهایی</button>
-  <div id="progress" class="muted" aria-live="polite">برای آغاز تحلیل، دکمه را بزنید.</div>
+ <div class="eyebrow">موتور تصمیم‌گیری یکپارچه · نسخه ارتقای مرحله اول</div>
+ <h1>FINAL AI SIGNAL</h1>
+ <p>یک بار اجرا؛ اسکن بازار، بررسی چندتایم‌فریم، کنترل ورود دیرهنگام و ارزیابی ریسک مقدماتی.</p>
+ <button id="run" class="primary">اجرای تحلیل جامع و صدور نتیجه نهایی</button>
+ <div id="progress" class="muted" aria-live="polite">برای شروع، دکمه را فشار دهید.</div>
 </section>
 <section class="grid">
-  <article class="panel"><h2>وضعیت بازار</h2><div id="marketState">هنوز تحلیل نشده</div></article>
-  <article class="panel"><h2>تعداد قراردادها</h2><div id="symbolsCount">—</div></article>
-  <article class="panel"><h2>آخرین به‌روزرسانی</h2><div id="updated">—</div></article>
+ <article class="panel"><h2>قراردادهای فعال</h2><div id="symbolsCount">—</div></article>
+ <article class="panel"><h2>قراردادهای تحلیل عمیق</h2><div id="deepCount">—</div></article>
+ <article class="panel"><h2>آخرین به‌روزرسانی</h2><div id="updated">—</div></article>
 </section>
 <section class="panel result">
- <div class="result-head"><div><div class="eyebrow">تصمیم نهایی سیستم</div><h2 id="decision">WAIT</h2></div><div id="confidence" class="score">—</div></div>
- <p id="summary">هنوز سیگنالی تولید نشده است.</p>
+ <div class="result-head"><div><div class="eyebrow">تصمیم نهایی سیستم</div><h2 id="decision" class="wait">WAIT</h2></div><div id="confidence" class="score">—</div></div>
+ <p id="summary">هنوز تحلیلی اجرا نشده است.</p>
  <div class="details">
   <div><label>نماد</label><b id="symbol">—</b></div><div><label>قیمت مرجع</label><b id="price">—</b></div>
-  <div><label>جهت</label><b id="direction">—</b></div><div><label>کیفیت ورود</label><b id="entryQuality">—</b></div>
-  <div><label>حد ضرر تخمینی</label><b id="sl">—</b></div><div><label>هدف ۱ تخمینی</label><b id="tp1">—</b></div>
+  <div><label>جهت روند</label><b id="direction">—</b></div><div><label>کیفیت ورود</label><b id="entryQuality">—</b></div>
+  <div><label>حد ضرر محاسباتی</label><b id="sl">—</b></div><div><label>هدف اول</label><b id="tp1">—</b></div>
+  <div><label>هدف دوم</label><b id="tp2">—</b></div><div><label>هدف سوم</label><b id="tp3">—</b></div>
+  <div><label>نسبت ریسک به بازده تا هدف اول</label><b id="rr">—</b></div><div><label>انقضای تحلیل</label><b id="expiry">—</b></div>
  </div>
- <p class="warning">این نسخه ابزار تحلیلی آزمایشی است، نه توصیه مالی. تا زمان اعتبارسنجی مستقل، برای معامله واقعی به آن اتکا نکنید.</p>
+ <p id="evidence" class="muted"></p>
+ <p class="warning">این نسخه ابزار آزمایشی است، نه توصیه مالی. امتیاز، احتمال موفقیت یا تضمین سود نیست. تا انجام بک‌تست و اعتبارسنجی مستقل، برای معامله واقعی به آن اتکا نکنید.</p>
 </section>
-<section class="panel"><h2>بهترین فرصت‌های بررسی‌شده</h2><div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>حجم USDT</th><th>جهت اولیه</th><th>امتیاز</th></tr></thead><tbody id="rows"><tr><td colspan="6">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div></section>
-<section class="panel"><h2>وضعیت موتورهای V8</h2><p class="muted">وضعیت واقعی قابلیت‌ها نمایش داده می‌شود؛ ماژول‌های هنوز پیاده‌سازی‌نشده فعال وانمود نمی‌شوند.</p><div id="engines" class="engine-grid"></div></section>
-<section class="panel"><h2>قواعد استفاده</h2><ul><li>اتصال فقط به API عمومی بازار؛ بدون API Key و Secret.</li><li>هیچ معامله یا برداشتی انجام نمی‌شود.</li><li>داده قدیمی یا ناقص باید با هشدار مشخص شود.</li><li>LONG/SHORT فقط پس از عبور از فیلترها؛ در غیر آن WAIT.</li></ul></section>
+<section class="panel"><h2>فرصت‌های برتر بررسی‌شده</h2><div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>جهت</th><th>امتیاز فنی</th><th>وضعیت ورود</th></tr></thead><tbody id="rows"><tr><td colspan="6">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div></section>
+<section class="panel"><h2>وضعیت قابلیت‌های V8</h2><p class="muted">این فهرست وضعیت پیاده‌سازی را شفاف نشان می‌دهد؛ موارد در حال توسعه، موتور فعال محسوب نمی‌شوند.</p><div id="engines" class="engine-grid"></div></section>
+<section class="panel"><h2>سلامت داده و محدودیت‌ها</h2><ul id="health"><li>پس از اجرای تحلیل، وضعیت منابع نمایش داده می‌شود.</li></ul></section>
+<section class="panel"><h2>امنیت</h2><ul><li>فقط API عمومی Binance USD-M Futures استفاده می‌شود.</li><li>API Key و Secret دریافت یا ذخیره نمی‌شود.</li><li>هیچ معامله خودکار، برداشت یا دسترسی حساب وجود ندارد.</li><li>داده ناقص یا ناسازگار باید به WAIT منجر شود.</li></ul></section>
 </main>
-<footer>AI Trading Pro V8 · نسخه پایه قابل آزمایش · تصمیم معامله با کاربر است.</footer>
+<footer>AI Trading Pro V8 · ارتقای مرحله اول · تصمیم نهایی معامله با کاربر است.</footer>
 <script src="app.js"></script>
 </body></html>
