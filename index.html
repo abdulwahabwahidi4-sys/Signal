@@ -2,17 +2,17 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - Phase 1">
+<meta name="theme-color" content="#101827"><meta name="description" content="AI Trading Pro V8 - Phase 2">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition · Phase 1</small></div><span id="connection" class="pill">در انتظار اتصال</span></header>
+<header class="top"><div><b>AI Trading Pro</b><small>V8 · World-Class Edition · Phase 2</small></div><span id="connection" class="pill">در انتظار اتصال</span></header>
 <main>
 <section class="hero">
- <div class="eyebrow">موتور تصمیم‌گیری یکپارچه · نسخه ارتقای مرحله اول</div>
+ <div class="eyebrow">موتور تصمیم‌گیری یکپارچه · ارتقای مرحله دوم</div>
  <h1>FINAL AI SIGNAL</h1>
- <p>یک بار اجرا؛ اسکن بازار، بررسی چندتایم‌فریم، کنترل ورود دیرهنگام و ارزیابی ریسک مقدماتی.</p>
+ <p>اسکن بازار، چندتایم‌فریم و فیلترهای مقدماتی ورود. موتور ساختار بازار نیز جداگانه بررسی می‌شود.</p>
  <button id="run" class="primary">اجرای تحلیل جامع و صدور نتیجه نهایی</button>
  <div id="progress" class="muted" aria-live="polite">برای شروع، دکمه را فشار دهید.</div>
 </section>
@@ -35,10 +35,18 @@
  <p class="warning">این نسخه ابزار آزمایشی است، نه توصیه مالی. امتیاز، احتمال موفقیت یا تضمین سود نیست. تا انجام بک‌تست و اعتبارسنجی مستقل، برای معامله واقعی به آن اتکا نکنید.</p>
 </section>
 <section class="panel"><h2>فرصت‌های برتر بررسی‌شده</h2><div class="table-wrap"><table><thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>جهت</th><th>امتیاز فنی</th><th>وضعیت ورود</th></tr></thead><tbody id="rows"><tr><td colspan="6">هنوز داده‌ای دریافت نشده است.</td></tr></tbody></table></div></section>
-<section class="panel"><h2>وضعیت قابلیت‌های V8</h2><p class="muted">این فهرست وضعیت پیاده‌سازی را شفاف نشان می‌دهد؛ موارد در حال توسعه، موتور فعال محسوب نمی‌شوند.</p><div id="engines" class="engine-grid"></div></section>
+<section class="panel" id="smc-panel">
+ <h2>موتور ساختار بازار SMC · مرحله دوم</h2>
+ <p class="muted">تحلیل کندلی آزمایشی روی ۱۰ قرارداد پرحجم: BOS/CHoCH، FVG، Order Block، سقف/کف نقدینگی و Stop Hunt. این خروجی هنوز به سیگنال نهایی متصل نشده است.</p>
+ <div id="smc-status" class="muted">پس از اجرای تحلیل، بررسی ساختار بازار آغاز می‌شود.</div>
+ <div class="table-wrap"><table><thead><tr><th>نماد</th><th>ساختار</th><th>FVG</th><th>Order Block</th><th>نقدینگی</th><th>Stop Hunt</th></tr></thead><tbody id="smc-rows"><tr><td colspan="6">منتظر اجرا...</td></tr></tbody></table></div>
+ <p class="warning">تشخیص‌ها از OHLCV کندل استخراج می‌شوند و جایگزین داده واقعی دفتر سفارش، Footprint یا جریان سفارشات نیستند. هر الگو نیازمند بررسی نمودار و آزمون تاریخی است.</p>
+</section>
+<section class="panel"><h2>وضعیت قابلیت‌های V8</h2><p class="muted">وضعیت هر موتور باید با میزان پیاده‌سازی واقعی آن مطابقت داشته باشد.</p><div id="engines" class="engine-grid"></div></section>
 <section class="panel"><h2>سلامت داده و محدودیت‌ها</h2><ul id="health"><li>پس از اجرای تحلیل، وضعیت منابع نمایش داده می‌شود.</li></ul></section>
 <section class="panel"><h2>امنیت</h2><ul><li>فقط API عمومی Binance USD-M Futures استفاده می‌شود.</li><li>API Key و Secret دریافت یا ذخیره نمی‌شود.</li><li>هیچ معامله خودکار، برداشت یا دسترسی حساب وجود ندارد.</li><li>داده ناقص یا ناسازگار باید به WAIT منجر شود.</li></ul></section>
 </main>
-<footer>AI Trading Pro V8 · ارتقای مرحله اول · تصمیم نهایی معامله با کاربر است.</footer>
+<footer>AI Trading Pro V8 · مرحله دوم · تصمیم نهایی معامله با کاربر است.</footer>
 <script src="app.js"></script>
+<script src="phase2-structure.js"></script>
 </body></html>
