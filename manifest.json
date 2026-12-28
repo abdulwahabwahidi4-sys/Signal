@@ -1,1 +1,10 @@
-{"name":"AI Trading Pro V8","short_name":"Trading V8","start_url":"./","display":"standalone","background_color":"#0b1220","theme_color":"#101827","lang":"fa","dir":"rtl","icons":[]}
+{
+  "name": "AI Trading Pro V8",
+  "short_name": "Trading V8",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#08111f",
+  "theme_color": "#0e1a2c",
+  "lang": "fa",
+  "dir": "rtl"
+}

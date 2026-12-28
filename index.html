@@ -2,29 +2,52 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827"><link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1220"><link rel="manifest" href="manifest.json">
 <title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div><h1>AI Trading Pro <span>V8</span></h1><p>سامانه تحلیل بازار Binance Futures</p></div><div id="connection" class="status">در حال بررسی اتصال…</div></header>
+<header>
+ <div><h1>AI Trading Pro <span>V8</span></h1><p>موتور تحلیل و اسکن Binance USD-M Futures</p></div>
+ <div id="connection" class="pill">در حال بررسی اتصال…</div>
+</header>
 <main>
-<section class="panel">
-<h2>تحلیل جامع بازار</h2>
-<p class="muted">این نسخه آزمایشی است؛ نتیجه آن توصیه قطعی معامله نیست.</p>
-<div class="controls"><input id="symbol" value="BTCUSDT" aria-label="نماد"><select id="interval"><option>15m</option><option>1h</option><option>4h</option></select><button id="analyze">اجرای تحلیل جامع</button></div>
-<div id="result" class="result"><strong>WAIT</strong><p>برای شروع، نماد را وارد کرده و تحلیل را اجرا کنید.</p></div>
-</section>
-<section class="panel">
-<div class="heading"><h2>اسکن بازار USDT Perpetual</h2><button id="scan" class="secondary">اسکن بازار</button></div>
-<p class="muted">به دلیل محدودیت درخواست API، این نسخه فقط نمونه‌ای از نمادهای پرحجم را بررسی می‌کند.</p>
-<div id="scanStatus" class="muted">آماده</div><div id="markets" class="markets"></div>
-</section>
-<section class="panel">
-<h2>مدیریت ریسک</h2>
-<div class="riskgrid"><label>سرمایه (USDT)<input id="capital" type="number" value="100" min="1"></label><label>ریسک هر معامله (%)<input id="risk" type="number" value="1" min="0.1" max="5" step="0.1"></label></div>
-<p id="riskOutput" class="muted">ریسک پولی: 1.00 USDT</p>
-</section>
-<section class="panel"><h2>وضعیت قابلیت‌ها</h2><p class="muted">نسخه پایه؛ بسیاری از موتورهای پیشرفته هنوز پیاده‌سازی و اعتبارسنجی نشده‌اند.</p><ul><li>اتصال عمومی Binance Futures</li><li>دریافت قیمت و کندل</li><li>EMA20 / EMA50 و سیگنال مقدماتی</li><li>اسکن محدود نمادها</li><li>محاسبه ریسک پولی</li><li>رابط فارسی و قابل نصب به‌صورت PWA</li></ul></section>
-</main><footer>بدون اتصال کلید API؛ بدون ثبت سفارش یا برداشت وجه.</footer>
+ <section class="hero panel">
+  <div class="herohead"><div><div class="eyebrow">موتور تصمیم‌گیری واحد</div><h2>FINAL AI SIGNAL</h2><p class="muted">یک اجرا برای بررسی بازار، فیلتر فرصت‌ها و ساخت سناریوی معاملاتی</p></div><div class="live"><i></i> داده زنده</div></div>
+  <div class="controls">
+   <label>سرمایه (USDT)<input id="capital" type="number" min="1" value="100"></label>
+   <label>ریسک هر معامله (%)<input id="riskPct" type="number" min="0.1" max="2" step="0.1" value="0.5"></label>
+   <label>حداکثر نمادهای تحلیل عمیق<select id="scanLimit"><option value="20">۲۰ نماد</option><option value="35" selected>۳۵ نماد</option><option value="50">۵۰ نماد</option></select></label>
+   <button id="runBtn">اجرای تحلیل جامع بازار</button>
+  </div>
+  <div class="progress"><div id="progressBar"></div></div>
+  <div id="status" class="muted">آماده اجرا؛ اتصال فقط خواندنی است و سفارش ثبت نمی‌کند.</div>
+ </section>
+ <section class="summary grid3">
+  <div class="metric panel"><span>قراردادهای فعال</span><b id="totalContracts">—</b></div>
+  <div class="metric panel"><span>فرصت‌های قابل بررسی</span><b id="opportunities">—</b></div>
+  <div class="metric panel"><span>وضعیت بازار</span><b id="marketState">منتظر تحلیل</b></div>
+ </section>
+ <section class="panel">
+  <div class="sectionhead"><div><h2>نتیجه نهایی و بهترین فرصت</h2><p class="muted">سیگنال فقط در صورت عبور از فیلترهای موجود صادر می‌شود.</p></div><span id="signalBadge" class="badge neutral">WAIT</span></div>
+  <div id="finalResult" class="empty">برای دریافت تحلیل، دکمه اجرای تحلیل جامع را بزنید.</div>
+ </section>
+ <section class="panel">
+  <div class="sectionhead"><div><h2>فرصت‌های شناسایی‌شده</h2><p class="muted">مرتب‌شده بر اساس امتیاز فنی؛ این فهرست توصیه قطعی معامله نیست.</p></div><span id="scanTime" class="muted">—</span></div>
+  <div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>قیمت</th><th>امتیاز</th><th>RSI</th><th>ATR%</th><th>حجم ۲۴س</th></tr></thead><tbody id="results"><tr><td colspan="7">هنوز تحلیلی اجرا نشده است.</td></tr></tbody></table></div>
+ </section>
+ <section class="grid2">
+  <div class="panel"><h2>مدیریت ریسک</h2><div id="riskInfo" class="muted">ریسک پولی پس از واردکردن سرمایه محاسبه می‌شود.</div><p class="warning">حجم پیشنهادی بر پایه فاصله حد ضرر محاسبه می‌شود؛ اهرم، کارمزد و لغزش قیمت می‌توانند نتیجه واقعی را تغییر دهند.</p></div>
+  <div class="panel"><h2>وضعیت موتورهای V8</h2><div id="modules" class="modulelist"></div></div>
+ </section>
+ <section class="panel"><h2>محدودیت‌های شفاف نسخه فعلی</h2>
+  <ul class="muted">
+   <li>در این مرحله فهرست همه قراردادهای فعال خوانده می‌شود؛ تحلیل عمیق کندلی روی تعداد انتخابی از نمادهای پرحجم انجام می‌شود تا محدودیت API رعایت گردد.</li>
+   <li>تحلیل فعلی شامل روند چندتایم‌فریم، EMA، RSI، ATR و حجم است؛ هنوز Footprint، CVD واقعی، دفتر سفارش تاریخی و داده CoinGlass متصل نیستند.</li>
+   <li>اخبار زنده به سرویس سمت سرور و منبع خبری نیاز دارد؛ در این نسخه به‌عنوان داده متصل‌نشده نمایش داده می‌شود.</li>
+   <li>این برنامه سفارش نمی‌گذارد و به کلید API نیاز ندارد. ابتدا خروجی را در حساب آزمایشی بررسی کنید.</li>
+  </ul>
+ </section>
+</main>
+<footer>AI Trading Pro V8 · نسخه توسعه مرحله‌ای · فقط تحلیل، بدون معامله خودکار</footer>
 <script src="app.js"></script>
 </body></html>
