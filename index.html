@@ -53,6 +53,40 @@
       </div>
     </section>
 
+    <section class="card all-market-card">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Full Market Scan</span>
+          <h3>تحلیل همه ارزهای فیوچرز</h3>
+        </div>
+        <span id="allScanBadge" class="badge idle">آماده</span>
+      </div>
+      <p class="all-market-desc">تمام نمادهای USDT با حجم معاملاتی معتبر بررسی می‌شوند. تحلیل هر نماد شامل تایم‌فریم‌های ۴ ساعت، ۱ ساعت و ۱۵ دقیقه است. برای جلوگیری از محدودیت بایننس، درخواست‌ها با صف کنترل‌شده ارسال می‌شوند.</p>
+      <div class="all-actions">
+        <button id="scanAllBtn" class="secondary-btn" type="button">شروع تحلیل کل بازار</button>
+        <button id="stopAllBtn" class="ghost-btn" type="button" disabled>توقف</button>
+        <span id="allScanStatus" class="scan-status">هنوز اسکنی اجرا نشده است.</span>
+      </div>
+      <div class="progress-track all-progress"><div id="allProgressBar" class="progress-bar"></div></div>
+    </section>
+
+    <section id="marketResultsCard" class="card hidden">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Ranked Opportunities</span>
+          <h3>نتایج تحلیل کل بازار</h3>
+        </div>
+        <span id="marketResultsMeta" class="badge idle">۰ نتیجه</span>
+      </div>
+      <div class="table-wrap">
+        <table class="market-table">
+          <thead><tr><th>نماد</th><th>سیگنال</th><th>امتیاز</th><th>قیمت</th><th>تغییر ۲۴س</th><th>ورود</th><th>حد ضرر</th><th>TP1</th><th></th></tr></thead>
+          <tbody id="marketResultsBody"><tr><td colspan="9" class="empty-cell">در حال آماده‌سازی…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="fine-print">نتایج صرفاً قاعده‌محور هستند. سیگنال‌های WAIT نیز برای شفافیت نمایش داده می‌شوند و به معنی تأیید نشدن شرایط ورود است.</p>
+    </section>
+
     <section class="card progress-card" aria-labelledby="progressTitle">
       <div class="section-head">
         <div>
@@ -142,7 +176,7 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v8.4.0</span>
+    <span id="appVersion">v8.5.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>
