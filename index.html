@@ -1,53 +1,203 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1220"><link rel="manifest" href="manifest.json">
-<title>AI Trading Pro V8</title><link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="AI Trading Pro V8 - تحلیل بازار فیوچرز بایننس با داده واقعی">
+  <title>AI Trading Pro V8 | نسخه پایداری</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header>
- <div><h1>AI Trading Pro <span>V8</span></h1><p>موتور تحلیل و اسکن Binance USD-M Futures</p></div>
- <div id="connection" class="pill">در حال بررسی اتصال…</div>
-</header>
-<main>
- <section class="hero panel">
-  <div class="herohead"><div><div class="eyebrow">موتور تصمیم‌گیری واحد</div><h2>FINAL AI SIGNAL</h2><p class="muted">یک اجرا برای بررسی بازار، فیلتر فرصت‌ها و ساخت سناریوی معاملاتی</p></div><div class="live"><i></i> داده زنده</div></div>
-  <div class="controls">
-   <label>سرمایه (USDT)<input id="capital" type="number" min="1" value="100"></label>
-   <label>ریسک هر معامله (%)<input id="riskPct" type="number" min="0.1" max="2" step="0.1" value="0.5"></label>
-   <label>حداکثر نمادهای تحلیل عمیق<select id="scanLimit"><option value="20">۲۰ نماد</option><option value="35" selected>۳۵ نماد</option><option value="50">۵۰ نماد</option></select></label>
-   <button id="runBtn">اجرای تحلیل جامع بازار</button>
-  </div>
-  <div class="progress"><div id="progressBar"></div></div>
-  <div id="status" class="muted">آماده اجرا؛ اتصال فقط خواندنی است و سفارش ثبت نمی‌کند.</div>
- </section>
- <section class="summary grid3">
-  <div class="metric panel"><span>قراردادهای فعال</span><b id="totalContracts">—</b></div>
-  <div class="metric panel"><span>فرصت‌های قابل بررسی</span><b id="opportunities">—</b></div>
-  <div class="metric panel"><span>وضعیت بازار</span><b id="marketState">منتظر تحلیل</b></div>
- </section>
- <section class="panel">
-  <div class="sectionhead"><div><h2>نتیجه نهایی و بهترین فرصت</h2><p class="muted">سیگنال فقط در صورت عبور از فیلترهای موجود صادر می‌شود.</p></div><span id="signalBadge" class="badge neutral">WAIT</span></div>
-  <div id="finalResult" class="empty">برای دریافت تحلیل، دکمه اجرای تحلیل جامع را بزنید.</div>
- </section>
- <section class="panel">
-  <div class="sectionhead"><div><h2>فرصت‌های شناسایی‌شده</h2><p class="muted">مرتب‌شده بر اساس امتیاز فنی؛ این فهرست توصیه قطعی معامله نیست.</p></div><span id="scanTime" class="muted">—</span></div>
-  <div class="tablewrap"><table><thead><tr><th>نماد</th><th>جهت</th><th>قیمت</th><th>امتیاز</th><th>RSI</th><th>ATR%</th><th>حجم ۲۴س</th></tr></thead><tbody id="results"><tr><td colspan="7">هنوز تحلیلی اجرا نشده است.</td></tr></tbody></table></div>
- </section>
- <section class="grid2">
-  <div class="panel"><h2>مدیریت ریسک</h2><div id="riskInfo" class="muted">ریسک پولی پس از واردکردن سرمایه محاسبه می‌شود.</div><p class="warning">حجم پیشنهادی بر پایه فاصله حد ضرر محاسبه می‌شود؛ اهرم، کارمزد و لغزش قیمت می‌توانند نتیجه واقعی را تغییر دهند.</p></div>
-  <div class="panel"><h2>وضعیت موتورهای V8</h2><div id="modules" class="modulelist"></div></div>
- </section>
- <section class="panel"><h2>محدودیت‌های شفاف نسخه فعلی</h2>
-  <ul class="muted">
-   <li>در این مرحله فهرست همه قراردادهای فعال خوانده می‌شود؛ تحلیل عمیق کندلی روی تعداد انتخابی از نمادهای پرحجم انجام می‌شود تا محدودیت API رعایت گردد.</li>
-   <li>تحلیل فعلی شامل روند چندتایم‌فریم، EMA، RSI، ATR و حجم است؛ هنوز Footprint، CVD واقعی، دفتر سفارش تاریخی و داده CoinGlass متصل نیستند.</li>
-   <li>اخبار زنده به سرویس سمت سرور و منبع خبری نیاز دارد؛ در این نسخه به‌عنوان داده متصل‌نشده نمایش داده می‌شود.</li>
-   <li>این برنامه سفارش نمی‌گذارد و به کلید API نیاز ندارد. ابتدا خروجی را در حساب آزمایشی بررسی کنید.</li>
-  </ul>
- </section>
-</main>
-<footer>AI Trading Pro V8 · نسخه توسعه مرحله‌ای · فقط تحلیل، بدون معامله خودکار</footer>
-<script src="app.js"></script>
-</body></html>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">V8</div>
+      <div>
+        <h1>AI Trading Pro</h1>
+        <p>موتور تحلیل چندتایم‌فریمی فیوچرز بایننس</p>
+      </div>
+    </div>
+    <div class="status-wrap">
+      <span id="connectionDot" class="dot pending" aria-hidden="true"></span>
+      <span id="connectionStatus" class="status-text">در حال بررسی اتصال…</span>
+      <button id="retryConnectionBtn" class="icon-btn" type="button" title="بررسی مجدد اتصال" aria-label="بررسی مجدد اتصال">↻</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero card">
+      <div class="hero-copy">
+        <span class="eyebrow">World-Class Stability Edition</span>
+        <h2>تحلیل واقعی، بدون سیگنال ساختگی</h2>
+        <p>داده‌ها مستقیم از API عمومی فیوچرز بایننس خوانده می‌شوند. اگر داده کافی یا معتبر نباشد، نتیجه «WAIT» با دلیل روشن نمایش داده می‌شود.</p>
+      </div>
+      <div class="controls">
+        <label for="symbolSelect">نماد معاملاتی</label>
+        <div class="control-row">
+          <select id="symbolSelect" aria-label="انتخاب نماد">
+            <option value="BTCUSDT">BTCUSDT</option>
+            <option value="ETHUSDT">ETHUSDT</option>
+            <option value="SOLUSDT">SOLUSDT</option>
+            <option value="BNBUSDT">BNBUSDT</option>
+            <option value="XRPUSDT">XRPUSDT</option>
+          </select>
+          <button id="analysisBtn" class="primary-btn" type="button">
+            <span class="btn-icon">⚡</span>
+            اجرای تحلیل جامع و صدور نتیجه نهایی
+          </button>
+        </div>
+        <p id="runHint" class="hint">آماده اجرا. اتصال و داده‌ها قبل از تحلیل اعتبارسنجی می‌شوند.</p>
+      </div>
+    </section>
+
+    <section class="card all-market-card">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Full Market Scan</span>
+          <h3>تحلیل همه ارزهای فیوچرز</h3>
+        </div>
+        <span id="allScanBadge" class="badge idle">آماده</span>
+      </div>
+      <p class="all-market-desc">تمام نمادهای USDT با حجم معاملاتی معتبر بررسی می‌شوند. این اسکن «سریع» است: هر نماد در ۴ ساعت، ۱ ساعت و ۱۵ دقیقه بررسی می‌شود، بدون فیلتر روزانه و Funding/OI. برای نتیجه کامل، روی «جزئیات» بزنید و دکمه اصلی را اجرا کنید. برای جلوگیری از محدودیت بایننس، درخواست‌ها با صف کنترل‌شده ارسال می‌شوند.</p>
+      <div class="all-actions">
+        <button id="scanAllBtn" class="secondary-btn" type="button">شروع تحلیل کل بازار</button>
+        <button id="stopAllBtn" class="ghost-btn" type="button" disabled>توقف</button>
+        <span id="allScanStatus" class="scan-status">هنوز اسکنی اجرا نشده است.</span>
+      </div>
+      <div class="progress-track all-progress"><div id="allProgressBar" class="progress-bar"></div></div>
+    </section>
+
+    <section id="marketResultsCard" class="card hidden">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Ranked Opportunities</span>
+          <h3>نتایج تحلیل کل بازار</h3>
+        </div>
+        <span id="marketResultsMeta" class="badge idle">۰ نتیجه</span>
+      </div>
+      <div class="table-wrap">
+        <table class="market-table">
+          <thead><tr><th>نماد</th><th>سیگنال</th><th>امتیاز</th><th>قیمت</th><th>تغییر ۲۴س</th><th>ورود</th><th>حد ضرر</th><th>TP1</th><th></th></tr></thead>
+          <tbody id="marketResultsBody"><tr><td colspan="9" class="empty-cell">در حال آماده‌سازی…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="fine-print">نتایج صرفاً قاعده‌محور هستند. سیگنال‌های WAIT نیز برای شفافیت نمایش داده می‌شوند و به معنی تأیید نشدن شرایط ورود است.</p>
+    </section>
+
+    <section class="card risk-card" aria-labelledby="riskTitle">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Risk Management</span>
+          <h3 id="riskTitle">تنظیمات ریسک (ذخیره در همین گوشی)</h3>
+        </div>
+        <span id="riskBadge" class="badge idle">فعال</span>
+      </div>
+      <div class="risk-grid">
+        <label>سرمایه (USDT)<input id="riskBalance" type="number" inputmode="decimal" min="1" step="any" value="1000"></label>
+        <label>ریسک هر معامله (%)<input id="riskPercent" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1"></label>
+        <label>سقف اهرم<input id="riskMaxLev" type="number" inputmode="numeric" min="1" max="20" step="1" value="5"></label>
+      </div>
+      <p class="hint">این مقادیر فقط برای محاسبه حجم پوزیشن و راهنمای اهرم استفاده می‌شوند. هیچ معامله‌ای ثبت نمی‌شود.</p>
+    </section>
+
+    <section class="card progress-card" aria-labelledby="progressTitle">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Pipeline</span>
+          <h3 id="progressTitle">مراحل تحلیل</h3>
+        </div>
+        <span id="progressBadge" class="badge idle">آماده</span>
+      </div>
+      <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="stageList" class="stage-list">
+        <div class="stage" data-stage="connection"><span class="stage-dot"></span><span>اتصال به بایننس</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="scan"><span class="stage-dot"></span><span>اسکن بازار</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="data"><span class="stage-dot"></span><span>دریافت کندل‌ها</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="indicators"><span class="stage-dot"></span><span>EMA / RSI / ATR</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="structure"><span class="stage-dot"></span><span>ساختار SMC</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="volume"><span class="stage-dot"></span><span>Volume Profile</span><small>در انتظار</small></div>
+        <div class="stage" data-stage="signal"><span class="stage-dot"></span><span>سیگنال نهایی</span><small>در انتظار</small></div>
+      </div>
+      <div id="errorPanel" class="error-panel hidden" role="alert"></div>
+    </section>
+
+    <section id="resultSection" class="card result-card hidden" aria-live="polite">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Final Decision</span>
+          <h3>نتیجه نهایی</h3>
+        </div>
+        <span id="signalBadge" class="signal-badge wait">WAIT</span>
+      </div>
+      <div id="decisionSummary" class="decision-summary"></div>
+      <div id="tradeGrid" class="trade-grid"></div>
+      <div class="two-col">
+        <div class="evidence-box">
+          <h4>شواهد موافق</h4>
+          <ul id="supportingList"></ul>
+        </div>
+        <div class="evidence-box">
+          <h4>شواهد مخالف</h4>
+          <ul id="conflictingList"></ul>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="evidence-box">
+          <h4>شرایط ابطال</h4>
+          <ul id="invalidationList"></ul>
+        </div>
+        <div class="evidence-box">
+          <h4>توضیح تصمیم</h4>
+          <p id="explanationText"></p>
+        </div>
+      </div>
+      <p id="dataFreshness" class="fine-print"></p>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Market Scanner</span>
+          <h3>اسکنر بازار فیوچرز</h3>
+        </div>
+        <span id="scannerMeta" class="badge idle">داده‌ای بارگذاری نشده</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>نماد</th><th>قیمت</th><th>تغییر ۲۴ساعته</th><th>حجم quote</th><th></th></tr></thead>
+          <tbody id="scannerBody"><tr><td colspan="5" class="empty-cell">برای مشاهده بازار، اتصال را بررسی کنید.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Roadmap</span>
+          <h3>داشبورد V8 و نقشه راه ۶۷ ویژگی</h3>
+        </div>
+        <span id="roadmapMeta" class="badge idle">۶۷ ویژگی</span>
+      </div>
+      <div class="legend"><span><i style="background:#20d49a"></i>فعال: در تصمیم یا خروجی نقش دارد</span><span><i style="background:#ffbd4a"></i>جزئی: ساده‌شده یا محدود</span><span><i style="background:#3d7bff"></i>فقط نمایشی: محاسبه می‌شود ولی در امتیاز نقش ندارد</span><span><i style="background:#445b74"></i>غیرفعال: ساخته نشده</span></div>
+      <div id="roadmapGrid" class="roadmap-grid"></div>
+    </section>
+
+    <section class="card notice">
+      <strong>هشدار ریسک:</strong>
+      <span>این ابزار فقط تحلیل آموزشی و پژوهشی ارائه می‌دهد. معامله خودکار، برداشت خودکار یا تضمین سود وجود ندارد. مسئولیت هر تصمیم معاملاتی با کاربر است.</span>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Trading Pro V8 · Stability Edition</span>
+    <span id="appVersion">v8.6.1</span>
+  </footer>
+
+  <script defer src="./phase2-structure.js"></script>
+  <script defer src="./phase3-integrated.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>

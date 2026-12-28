@@ -236,6 +236,20 @@
       if (!mtfBull && !mtfBear) conflicting.push('۱ ساعت بدون روند تأییدشده است.');
       if (score > 0 && score < 45) conflicting.push('امتیاز مثبت هست اما به آستانه ورود نرسیده است.');
       if (score < 0 && score > -45) conflicting.push('امتیاز منفی هست اما به آستانه ورود نرسیده است.');
+      if (score >= 45 && !bullSetup) {
+        if (ltf.rsi14 > 72) conflicting.push('امتیاز صعودی کافی است اما RSI 15 دقیقه ' + ltf.rsi14.toFixed(1) + ' (بالای ۷۲) است؛ ورود دیرهنگام رد شد.');
+        else if (ltf.rsi14 < 48) conflicting.push('امتیاز صعودی کافی است اما RSI 15 دقیقه ' + ltf.rsi14.toFixed(1) + ' زیر ۴۸ است.');
+        if (!htfBull) conflicting.push('تأیید روند صعودی ۴ ساعته کامل نیست.');
+        if (!mtfBull) conflicting.push('تأیید روند صعودی ۱ ساعته کامل نیست.');
+        if (!(ltf.close > ltf.ema20)) conflicting.push('قیمت ۱۵ دقیقه زیر EMA20 است.');
+      }
+      if (score <= -45 && !bearSetup) {
+        if (ltf.rsi14 < 28) conflicting.push('امتیاز نزولی کافی است اما RSI 15 دقیقه ' + ltf.rsi14.toFixed(1) + ' (زیر ۲۸) است؛ ورود دیرهنگام رد شد.');
+        else if (ltf.rsi14 > 52) conflicting.push('امتیاز نزولی کافی است اما RSI 15 دقیقه ' + ltf.rsi14.toFixed(1) + ' بالای ۵۲ است.');
+        if (!htfBear) conflicting.push('تأیید روند نزولی ۴ ساعته کامل نیست.');
+        if (!mtfBear) conflicting.push('تأیید روند نزولی ۱ ساعته کامل نیست.');
+        if (!(ltf.close < ltf.ema20)) conflicting.push('قیمت ۱۵ دقیقه بالای EMA20 است.');
+      }
     }
 
     return {
