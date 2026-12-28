@@ -1,101 +1,157 @@
-/* AI Trading Pro V8 - Phase 2 candle-based SMC research engine.
-   This module is an experimental OHLCV heuristic, not institutional order-flow data. */
-(() => {
- "use strict";
- const API="https://fapi.binance.com";
- const $=id=>document.getElementById(id);
- const sleep=ms=>new Promise(r=>setTimeout(r,ms));
- async function get(path){
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
-  try{const r=await fetch(API+path,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error("HTTP "+r.status);return r.json()}
-  finally{clearTimeout(t)}
- }
- const num=k=>({o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],t:+k[0]});
- function pivots(a,left=3,right=3){
-  const highs=[],lows=[];
-  for(let i=left;i<a.length-right;i++){
-   let hi=true,lo=true;
-   for(let j=i-left;j<=i+right;j++){if(j===i)continue;if(a[j].h>=a[i].h)hi=false;if(a[j].l<=a[i].l)lo=false}
-   if(hi)highs.push({i,p:a[i].h});if(lo)lows.push({i,p:a[i].l});
+/* AI Trading Pro V8 - Phase 2: Pure market-structure module. No DOM writes. */
+(function (global) {
+  'use strict';
+
+  function num(v) {
+    var n = Number(v);
+    return Number.isFinite(n) ? n : NaN;
   }
-  return {highs,lows};
- }
- function atr(a,n=14){
-  const tr=[];for(let i=1;i<a.length;i++)tr.push(Math.max(a[i].h-a[i].l,Math.abs(a[i].h-a[i-1].c),Math.abs(a[i].l-a[i-1].c)));
-  const x=tr.slice(-n);return x.length?x.reduce((s,v)=>s+v,0)/x.length:0;
- }
- function structure(a){
-  if(a.length<35)throw Error("کندل ناکافی");
-  const p=pivots(a),last=a[a.length-1],prev=a[a.length-2],vol=atr(a);
-  const sh=p.highs.at(-1),sl=p.lows.at(-1),priorHigh=p.highs.at(-2),priorLow=p.lows.at(-2);
-  let event="بدون شکست معتبر",bias=0;
-  if(sh&&last.c>sh.p){bias=1;event=priorLow&&a.slice(priorLow.i+1).some(x=>x.c<priorLow.p)?"BOS صعودی":"شکست سقف (نیازمند تأیید)"}
-  else if(sl&&last.c<sl.p){bias=-1;event=priorHigh&&a.slice(priorHigh.i+1).some(x=>x.c>priorHigh.p)?"BOS نزولی":"شکست کف (نیازمند تأیید)"}
-  else if(priorHigh&&priorLow){
-   const recent=a.slice(-12);
-   if(recent.some(x=>x.c>priorHigh.p)&&recent.at(-1).c<priorHigh.p){bias=-1;event="CHoCH احتمالی نزولی"}
-   else if(recent.some(x=>x.c<priorLow.p)&&recent.at(-1).c>priorLow.p){bias=1;event="CHoCH احتمالی صعودی"}
+
+  function normalize(candles) {
+    if (!Array.isArray(candles)) return [];
+    return candles.map(function (c) {
+      if (Array.isArray(c)) {
+        return { time: +c[0], open: num(c[1]), high: num(c[2]), low: num(c[3]), close: num(c[4]), volume: num(c[5]) };
+      }
+      return {
+        time: num(c.time || c.openTime), open: num(c.open), high: num(c.high),
+        low: num(c.low), close: num(c.close), volume: num(c.volume)
+      };
+    }).filter(function (c) {
+      return [c.open, c.high, c.low, c.close].every(Number.isFinite) && c.high >= c.low;
+    });
   }
-  let fvg="یافت نشد",fvgDir=0;
-  for(let i=a.length-2;i>=2;i--){
-   const older=a[i-2],newer=a[i];
-   if(newer.l>older.h){fvg="FVG صعودی";fvgDir=1;break}
-   if(newer.h<older.l){fvg="FVG نزولی";fvgDir=-1;break}
+
+  function swingPoints(candles, left, right) {
+    left = left || 2;
+    right = right || 2;
+    var highs = [];
+    var lows = [];
+    for (var i = left; i < candles.length - right; i++) {
+      var isHigh = true;
+      var isLow = true;
+      for (var j = i - left; j <= i + right; j++) {
+        if (j === i) continue;
+        if (candles[j].high >= candles[i].high) isHigh = false;
+        if (candles[j].low <= candles[i].low) isLow = false;
+      }
+      if (isHigh) highs.push({ index: i, price: candles[i].high, time: candles[i].time });
+      if (isLow) lows.push({ index: i, price: candles[i].low, time: candles[i].time });
+    }
+    return { highs: highs.slice(-8), lows: lows.slice(-8) };
   }
-  let ob="یافت نشد",obDir=0;
-  if(bias!==0){
-   for(let i=a.length-3;i>=Math.max(0,a.length-18);i--){
-    const k=a[i],after=a.slice(i+1,Math.min(i+4,a.length));
-    if(bias===1&&k.c<k.o&&after.some(x=>x.c>k.h)){ob="ناحیه تقاضای احتمالی";obDir=1;break}
-    if(bias===-1&&k.c>k.o&&after.some(x=>x.c<k.l)){ob="ناحیه عرضه احتمالی";obDir=-1;break}
-   }
+
+  function detectBOS(candles, swings) {
+    if (!candles.length || !swings.highs.length || !swings.lows.length) {
+      return { bos: null, choch: null };
+    }
+    var last = candles[candles.length - 1];
+    var lastHigh = swings.highs[swings.highs.length - 1];
+    var lastLow = swings.lows[swings.lows.length - 1];
+    var bos = null;
+    if (last.close > lastHigh.price) bos = { direction: 'bullish', level: lastHigh.price, index: lastHigh.index };
+    if (last.close < lastLow.price) bos = { direction: 'bearish', level: lastLow.price, index: lastLow.index };
+
+    var prevHigh = swings.highs.length > 1 ? swings.highs[swings.highs.length - 2] : null;
+    var prevLow = swings.lows.length > 1 ? swings.lows[swings.lows.length - 2] : null;
+    var choch = null;
+    if (prevHigh && prevLow) {
+      if (last.close > prevHigh.price && last.close < lastHigh.price) {
+        choch = { direction: 'bullish', level: prevHigh.price };
+      } else if (last.close < prevLow.price && last.close > lastLow.price) {
+        choch = { direction: 'bearish', level: prevLow.price };
+      }
+    }
+    return { bos: bos, choch: choch };
   }
-  const eq=(levels)=>levels.length>1&&Math.abs(levels.at(-1).p-levels.at(-2).p)<=Math.max(vol*.18,last.c*.0015);
-  const eqh=eq(p.highs.slice(-4)),eql=eq(p.lows.slice(-4));
-  const liquidity=eqh&&eql?"EQH و EQL":eqh?"EQH / نقدینگی بالای سقف‌ها":eql?"EQL / نقدینگی زیر کف‌ها":sh&&sl?"آخرین Swing High/Low":"سطح واضح یافت نشد";
-  const stopHunt=!!((sh&&last.h>sh.p&&last.c<sh.p)||(sl&&last.l<sl.p&&last.c>sl.p));
-  return {event,bias,fvg,fvgDir,ob,obDir,liquidity,stopHunt,atr:vol,lastClose:last.c};
- }
- function render(items){
-  $("smc-rows").innerHTML=items.map(x=>`<tr><td>${x.symbol}</td><td>${x.s.event}</td><td>${x.s.fvg}</td><td>${x.s.ob}</td><td>${x.s.liquidity}</td><td class="${x.s.stopHunt?"wait":""}">${x.s.stopHunt?"احتمال شکار نقدینگی":"تشخیص نشد"}</td></tr>`).join("")||'<tr><td colspan="6">داده ساختاری موجود نیست.</td></tr>';
- }
- async function run(){
-  const status=$("smc-status");if(!status)return;
-  status.textContent="دریافت کندل‌های 15M و تحلیل ساختار ۱۰ قرارداد پرحجم...";
-  $("smc-rows").innerHTML='<tr><td colspan="6">در حال بررسی...</td></tr>';
-  try{
-   const [info,ticks]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr")]);
-   const active=new Set(info.symbols.filter(s=>s.status==="TRADING"&&s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT").map(s=>s.symbol));
-   const top=ticks.filter(t=>active.has(t.symbol)&&+t.quoteVolume>0).sort((a,b)=>+b.quoteVolume-+a.quoteVolume).slice(0,10);
-   const out=[];let idx=0;
-   const workers=Array.from({length:2},async()=>{while(idx<top.length){const t=top[idx++];try{
-    const raw=await get(`/fapi/v1/klines?symbol=${t.symbol}&interval=15m&limit=100`);
-    out.push({symbol:t.symbol,s:structure(raw.slice(0,-1).map(num))});
-   }catch(e){out.push({symbol:t.symbol,s:{event:"خطای داده",fvg:"—",ob:"—",liquidity:"—",stopHunt:false}})}await sleep(100)}});
-   await Promise.all(workers);render(out);
-   status.textContent=`تحلیل ساختاری ${out.length} قرارداد پرحجم تکمیل شد. این نتایج آزمایشی‌اند و هنوز وارد امتیاز نهایی LONG/SHORT/WAIT نشده‌اند.`;
-  }catch(e){status.textContent="موتور ساختار اجرا نشد: "+e.message;$("smc-rows").innerHTML='<tr><td colspan="6">داده دریافت نشد.</td></tr>'}
- }
- const runButton=$("run");
- if(runButton)runButton.addEventListener("click",()=>{setTimeout(run,700)});
- const engineObserver=new MutationObserver(()=>{
-  const el=$("engines");if(!el)return;
-  const map=[
-   ["08 SMC & ICT Engine","فعال آزمایشی: ساختار کندلی محدود؛ ICT کامل نیست"],
-   ["09 Order Block (OB)","فعال آزمایشی: ناحیه احتمالی بر اساس کندل"],
-   ["13 Fair Value Gap (FVG)","فعال آزمایشی: FVG کندلی"],
-   ["15 BOS & CHoCH","فعال آزمایشی: شکست Swing/تغییر ساختار احتمالی"],
-   ["16 Liquidity Mapping","فعال آزمایشی: Swing و EQH/EQL"],
-   ["24 Stop Hunt Detector","فعال آزمایشی: عبور سایه و بازگشت کندل"]
-  ];
-  for(const node of el.querySelectorAll(".engine"))for(const [name,label] of map)if(node.textContent.includes(name)){const b=node.querySelector(".status");if(b)b.textContent=label}
- });
- const target=$("engines");if(target){engineObserver.observe(target,{childList:true,subtree:true});for(const node of target.querySelectorAll(".engine"))for(const [name,label] of [
-  ["08 SMC & ICT Engine","فعال آزمایشی: ساختار کندلی محدود؛ ICT کامل نیست"],
-  ["09 Order Block (OB)","فعال آزمایشی: ناحیه احتمالی بر اساس کندل"],
-  ["13 Fair Value Gap (FVG)","فعال آزمایشی: FVG کندلی"],
-  ["15 BOS & CHoCH","فعال آزمایشی: شکست Swing/تغییر ساختار احتمالی"],
-  ["16 Liquidity Mapping","فعال آزمایشی: Swing و EQH/EQL"],
-  ["24 Stop Hunt Detector","فعال آزمایشی: عبور سایه و بازگشت کندل"]
- ])if(node.textContent.includes(name)){const b=node.querySelector(".status");if(b)b.textContent=label}}
-})();
+
+  function detectFVG(candles) {
+    var gaps = [];
+    for (var i = 2; i < candles.length; i++) {
+      var a = candles[i - 2];
+      var c = candles[i];
+      if (c.low > a.high) {
+        gaps.push({ type: 'bullish', top: c.low, bottom: a.high, index: i });
+      } else if (c.high < a.low) {
+        gaps.push({ type: 'bearish', top: a.low, bottom: c.high, index: i });
+      }
+    }
+    return gaps.slice(-4);
+  }
+
+  function detectOrderBlocks(candles) {
+    var blocks = [];
+    var start = Math.max(3, candles.length - 60);
+    for (var i = start; i < candles.length - 1; i++) {
+      var c = candles[i];
+      var next = candles[i + 1];
+      var body = Math.abs(next.close - next.open);
+      var range = Math.max(next.high - next.low, 0.0000001);
+      if (body / range < 0.55) continue;
+      if (c.close < c.open && next.close > next.open && next.close > c.high) {
+        blocks.push({ type: 'bullish', top: Math.max(c.open, c.close), bottom: c.low, index: i });
+      }
+      if (c.close > c.open && next.close < next.open && next.close < c.low) {
+        blocks.push({ type: 'bearish', top: c.high, bottom: Math.min(c.open, c.close), index: i });
+      }
+    }
+    return blocks.slice(-4);
+  }
+
+  function detectEqualLevels(swings, tolerancePct) {
+    var tol = tolerancePct || 0.0015;
+    var eqh = [];
+    var eql = [];
+    for (var i = 1; i < swings.highs.length; i++) {
+      var a = swings.highs[i - 1].price;
+      var b = swings.highs[i].price;
+      if (Math.abs(a - b) / Math.max(a, b) <= tol) eqh.push({ level: (a + b) / 2, first: a, second: b });
+    }
+    for (var j = 1; j < swings.lows.length; j++) {
+      var c = swings.lows[j - 1].price;
+      var d = swings.lows[j].price;
+      if (Math.abs(c - d) / Math.max(c, d) <= tol) eql.push({ level: (c + d) / 2, first: c, second: d });
+    }
+    return { eqh: eqh.slice(-3), eql: eql.slice(-3) };
+  }
+
+  function detectLiquiditySweep(candles, swings) {
+    if (candles.length < 3) return null;
+    var last = candles[candles.length - 1];
+    var prevHigh = swings.highs.length ? swings.highs[swings.highs.length - 1].price : null;
+    var prevLow = swings.lows.length ? swings.lows[swings.lows.length - 1].price : null;
+    if (prevHigh && last.high > prevHigh && last.close < prevHigh) {
+      return { type: 'bearish', level: prevHigh, note: 'Sweep high then close back below' };
+    }
+    if (prevLow && last.low < prevLow && last.close > prevLow) {
+      return { type: 'bullish', level: prevLow, note: 'Sweep low then close back above' };
+    }
+    return null;
+  }
+
+  function analyze(candlesInput) {
+    var candles = normalize(candlesInput);
+    if (candles.length < 30) {
+      return { ok: false, reason: 'کندل کافی برای تحلیل ساختار موجود نیست.', candles: candles };
+    }
+    var swings = swingPoints(candles, 2, 2);
+    var breakInfo = detectBOS(candles, swings);
+    var equal = detectEqualLevels(swings, 0.0015);
+    var result = {
+      ok: true,
+      candles: candles,
+      swings: swings,
+      bos: breakInfo.bos,
+      choch: breakInfo.choch,
+      fvgs: detectFVG(candles),
+      orderBlocks: detectOrderBlocks(candles),
+      eqh: equal.eqh,
+      eql: equal.eql,
+      sweep: detectLiquiditySweep(candles, swings)
+    };
+    result.trend = result.bos ? result.bos.direction : (result.choch ? result.choch.direction : 'neutral');
+    return result;
+  }
+
+  global.AITPPhase2 = Object.freeze({ version: '2.4.0', analyze: analyze, normalize: normalize });
+})(window);

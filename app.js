@@ -1,175 +1,553 @@
-"use strict";
-const API="https://fapi.binance.com";
-const $=id=>document.getElementById(id);
-const set=(id,v)=>$(id).textContent=v;
-const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:8});
-const engineRows=[
-["01 Market Scanner","فعال: قراردادهای USDT Perpetual و رتبه‌بندی حجم"],
-["02 Multi-Timeframe Engine","فعال مرحله‌ای: 4H / 1H / 15M / 5M"],
-["03 Market Regime Engine","مقدماتی: روند/دامنه با EMA و ATR"],
-["04 Strategy Selector","مقدماتی: فیلتر هم‌جهتی روند"],
-["05 Pump & Dump Detector","مقدماتی: جهش تغییر/حجم؛ نیازمند توسعه"],
-["06 Session Intelligence","در دست توسعه"],
-["07 Breakout & Reversal Engine","مقدماتی: هنوز تأیید ساختار نقدینگی ندارد"],
-["08 SMC & ICT Engine","در دست توسعه"],
-["09 Order Block (OB)","در دست توسعه"],
-["10 Breaker Block (BB)","در دست توسعه"],
-["11 Mitigation Block (MB)","در دست توسعه"],
-["12 Rejection Block","در دست توسعه"],
-["13 Fair Value Gap (FVG)","در دست توسعه"],
-["14 Inversion FVG (IFVG)","در دست توسعه"],
-["15 BOS & CHoCH","در دست توسعه"],
-["16 Liquidity Mapping","در دست توسعه"],
-["17 Power of Three (PO3/AMD)","در دست توسعه"],
-["18 Advanced ICT Concepts","در دست توسعه"],
-["19 Order Flow Engine","نیازمند داده معاملات تیک/عمق"],
-["20 Footprint & Delta","نیازمند داده تخصصی"],
-["21 CVD Analysis","نیازمند جریان معاملات تجمیعی"],
-["22 Volume Profile (POC/VAH/VAL)","در دست توسعه"],
-["23 Liquidity & Whale Intelligence","نیازمند منبع تخصصی بیرونی"],
-["24 Stop Hunt Detector","در دست توسعه"],
-["25 Market Maker Behavior","در دست توسعه"],
-["26 Divergence Engine","در دست توسعه"],
-["27 False Signal Filter","مقدماتی: هم‌جهتی تایم‌فریم و فاصله EMA"],
-["28 Live News & Event Engine","نیازمند منبع خبری و سرور"],
-["29 Tokenomics & Unlocks","نیازمند منبع توکنومیک"],
-["30 Correlation Engine","در دست توسعه"],
-["31 Entry Quality & Late Entry","فعال مقدماتی: فاصله از EMA و ATR"],
-["32 Entry Timing Engine","مقدماتی: تأیید 5M/15M"],
-["33 Dynamic Invalidation","مقدماتی: ATR؛ نه ساختار کامل"],
-["34 Scenario Engine","مقدماتی: سناریوی روند/عدم معامله"],
-["35 Signal Quality Scoring","فعال آزمایشی؛ امتیاز کالیبره نشده"],
-["36 Smart Signal Engine","فعال آزمایشی: LONG/SHORT/WAIT"],
-["37 No-Trade Intelligence","فعال مقدماتی"],
-["38 Signal Expiry","فعال: اعتبار کوتاه‌مدت نمایشی"],
-["39 Uncertainty Transparency","فعال: نمایش دلایل و محدودیت‌ها"],
-["40 Execution Cost Engine","در دست توسعه؛ کارمزد/اسلیپیج واقعی لازم"],
-["41 Position Sizing & Capital Protection","در دست توسعه"],
-["42 Anti-Correlation & Portfolio Guard","در دست توسعه"],
-["43 Psychological Protection","در دست توسعه"],
-["44 Risk & Leverage Advisor","در دست توسعه"],
-["45 Drawdown Protection","در دست توسعه"],
-["46 Event Blackout","نیازمند منبع اخبار"],
-["47 Low-Liquidity Filter","مقدماتی: فیلتر حجم"],
-["48 Backtesting Engine","در دست توسعه"],
-["49 Walk-Forward Testing","در دست توسعه"],
-["50 Out-of-Sample Testing","در دست توسعه"],
-["51 Paper Trading","در دست توسعه"],
-["52 Forward Testing (Micro-Live)","در دست توسعه"],
-["53 Confidence Calibration","در دست توسعه"],
-["54 Adaptive Learning","در دست توسعه"],
-["55 Performance Analytics","در دست توسعه"],
-["56 Strategy Version A/B Testing","در دست توسعه"],
-["57 Data Drift Detection","در دست توسعه"],
-["58 Explainable AI","فعال پایه: توضیح قواعد امتیاز"],
-["59 Advanced Dashboard","فعال پایه"],
-["60 Smart Alerts","در دست توسعه"],
-["61 Smart Trading Journal","در دست توسعه"],
-["62 Regime Shift Alarm","در دست توسعه"],
-["63 Multi-Exchange Support & Failover","در دست توسعه"],
-["64 Rate Limit & API Health Manager","فعال پایه: کنترل خطا و هم‌زمانی محدود"],
-["65 Order Book Snapshot Storage","در دست توسعه"],
-["66 Data Integrity Mode","فعال پایه: بررسی کفایت و بسته‌شدن کندل"],
-["67 Operational Health & Security","فعال پایه: بدون کلید خصوصی"]
-];
-$("engines").innerHTML=engineRows.map(([n,s])=>`<div class="engine"><span>${n}</span><b class="status">${s}</b></div>`).join("");
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function getJSON(path){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
- try{const r=await fetch(API+path,{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error(`HTTP ${r.status}`);return await r.json()}
- finally{clearTimeout(timer)}
-}
-function ema(a,p){if(a.length<p)return NaN;let v=a[0],k=2/(p+1);for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function rsi(a,p=14){if(a.length<=p)return NaN;let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(l===0)return 100;return 100-100/(1+(g/p)/(l/p))}
-function atr(klines,p=14){if(klines.length<p+1)return NaN;let tr=[];for(let i=1;i<klines.length;i++){let h=+klines[i][2],l=+klines[i][3],pc=+klines[i-1][4];tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)))}return tr.slice(-p).reduce((a,b)=>a+b,0)/p}
-function closed(ks){return ks.slice(0,-1)}
-async function analyzeSymbol(t){
- const specs=[["4h",80],["1h",80],["15m",80],["5m",80]];
- const data={};
- for(const [tf,lim] of specs){data[tf]=closed(await getJSON(`/fapi/v1/klines?symbol=${t.symbol}&interval=${tf}&limit=${lim}`));await sleep(80)}
- const closes={};for(const tf of ["4h","1h","15m","5m"]){closes[tf]=data[tf].map(k=>+k[4]);if(closes[tf].length<55)throw Error("کندل ناکافی")}
- const trend={};for(const tf of ["4h","1h","15m","5m"]){const a=closes[tf];trend[tf]=ema(a,20)>ema(a,50)?1:-1}
- const price=+t.lastPrice, e15=ema(closes["15m"],20), a15=atr(data["15m"]), r15=rsi(closes["15m"]);
- const vol=data["15m"].map(k=>+k[5]),vNow=vol.at(-1),vAvg=vol.slice(-21,-1).reduce((a,b)=>a+b,0)/20;
- const aligned=trend["4h"]===trend["1h"]&&trend["1h"]===trend["15m"];
- const micro=trend["5m"]===trend["15m"];
- const late=Number.isFinite(a15)&&Math.abs(price-e15)>Math.max(a15*1.5,price*.008);
- const direction=trend["4h"];
- let score=0;
- score+=trend["4h"]===direction?20:0;score+=trend["1h"]===direction?20:0;score+=trend["15m"]===direction?20:0;
- score+=micro?10:0;score+=vAvg>0&&vNow/vAvg>1.15?10:0;
- score+=direction===1?(r15>48&&r15<72?10:0):(r15<52&&r15>28?10:0);
- score+=Math.abs(+t.priceChangePercent)>0.2?5:0;
- score-=late?25:0;
- score=Math.max(0,Math.min(95,score));
- let reason=[];
- if(!aligned)reason.push("تایم‌فریم‌های 4H/1H/15M هم‌جهت نیستند");
- if(!micro)reason.push("تأیید 5M وجود ندارد");
- if(late)reason.push("ورود احتمالاً دیرهنگام است");
- if(vAvg>0&&vNow/vAvg<.7)reason.push("حجم کندل اخیر ضعیف است");
- if(!reason.length)reason.push("روند چندتایم‌فریمی و فیلترهای مقدماتی هم‌جهت‌اند");
- return {...t,price,score,direction,aligned,micro,late,atr:a15,rsi:r15,volRatio:vAvg>0?vNow/vAvg:0,reason:reason.join("؛ "),valid:aligned&&micro&&!late&&score>=70&&Number.isFinite(a15)&&a15>0};
-}
-function clearSignal(){
- for(const id of ["symbol","price","direction","entryQuality","sl","tp1","tp2","tp3","rr","expiry","evidence"])set(id,"—");
- set("decision","WAIT");$("decision").className="wait";set("confidence","—");
-}
-function renderRows(items){
- $("rows").innerHTML=items.slice(0,15).map(x=>`<tr><td>${x.symbol}</td><td>${fmt(x.price)}</td><td class="${+x.priceChangePercent>=0?"up":"down"}">${(+x.priceChangePercent).toFixed(2)}%</td><td class="${x.direction===1?"up":"down"}">${x.direction===1?"صعودی":"نزولی"}</td><td>${x.score}/100</td><td class="${x.valid?"up":"wait"}">${x.valid?"واجد شرایط مقدماتی":"تأیید نشد"}</td></tr>`).join("");
-}
-function showBest(best){
- const long=best.direction===1,p=best.price,a=best.atr;
- const sl=long?p-1.5*a:p+1.5*a, risk=Math.abs(p-sl);
- const targets=long?[p+risk,p+2*risk,p+3*risk]:[p-risk,p-2*risk,p-3*risk];
- set("decision",long?"LONG":"SHORT");$("decision").className=long?"up":"down";
- set("confidence",`${best.score}/100 · امتیاز فنی`);
- set("symbol",best.symbol);set("price",fmt(p));set("direction",long?"صعودی":"نزولی");
- set("entryQuality","مقدماتی؛ فقط پس از بررسی دستی");
- set("sl",fmt(sl));set("tp1",fmt(targets[0]));set("tp2",fmt(targets[1]));set("tp3",fmt(targets[2]));
- set("rr","1:1 / 1:2 / 1:3 (مدل ATR)");set("expiry","حداکثر 15 دقیقه؛ سپس تحلیل مجدد");
- set("evidence",`دلایل: ${best.reason}. RSI(15M): ${best.rsi.toFixed(1)}؛ نسبت حجم: ${best.volRatio.toFixed(2)} برابر میانگین.`);
- set("summary",`فرصت مقدماتی ${best.symbol} شناسایی شد. این امتیاز احتمال موفقیت نیست؛ ساختار SMC، دفتر سفارش، اخبار و هزینه اجرای واقعی در این نسخه لحاظ نشده‌اند.`);
-}
-async function analyze(){
- const btn=$("run");btn.disabled=true;clearSignal();
- set("progress","۱/۴ دریافت اطلاعات قراردادها و تیکرهای زنده...");
- $("health").innerHTML="";
- try{
-  const [info,tickers]=await Promise.all([getJSON("/fapi/v1/exchangeInfo"),getJSON("/fapi/v1/ticker/24hr")]);
-  const active=new Set(info.symbols.filter(s=>s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT"&&s.status==="TRADING").map(s=>s.symbol));
-  const all=tickers.filter(t=>active.has(t.symbol)&&Number(t.quoteVolume)>0).sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume));
-  if(!all.length)throw Error("فهرست قراردادهای فعال دریافت نشد");
-  set("symbolsCount",active.size.toLocaleString("en-US"));set("updated",new Date().toLocaleString("fa-IR"));
-  $("connection").textContent="Binance API متصل";
-  const sample=all.slice(0,20);
-  set("deepCount",sample.length.toString());
-  set("progress",`۲/۴ تحلیل چندتایم‌فریم ${sample.length} قرارداد پرحجم؛ لطفاً صفحه را باز نگه دارید...`);
-  const results=[];let index=0;
-  const workers=Array.from({length:3},async()=>{
-   while(index<sample.length){const t=sample[index++];try{results.push(await analyzeSymbol(t))}catch(e){results.push({...t,price:+t.lastPrice,score:0,direction:+t.priceChangePercent>=0?1:-1,valid:false,reason:"داده ناقص یا خطای API"})}}
+/* AI Trading Pro V8 - Stability Edition orchestrator.
+   This file is the single owner of DOM state and the analysis button. */
+(function () {
+  'use strict';
+
+  const VERSION = '8.4.0';
+  const API_ROOT = 'https://fapi.binance.com';
+  const TIMEOUT_MS = 10000;
+  const state = {
+    connection: 'unknown',
+    running: false,
+    lastScan: [],
+    analysis: null,
+    serviceWorkerRegistration: null
+  };
+
+  const stageOrder = ['connection', 'scan', 'data', 'indicators', 'structure', 'volume', 'signal'];
+  const stageLabels = {
+    connection: 'اتصال', scan: 'اسکن', data: 'داده', indicators: 'اندیکاتورها',
+    structure: 'ساختار', volume: 'حجم', signal: 'سیگنال'
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function setText(id, text) {
+    const el = $(id);
+    if (el) el.textContent = text;
+  }
+  function setHTML(id, html) {
+    const el = $(id);
+    if (el) el.innerHTML = html;
+  }
+  function show(id, visible) {
+    const el = $(id);
+    if (el) el.classList.toggle('hidden', !visible);
+  }
+  function safeArray(value) { return Array.isArray(value) ? value : []; }
+
+  function fmtPrice(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 4 });
+    return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
+  }
+  function fmtPct(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? (n >= 0 ? '+' : '') + n.toFixed(2) + '%' : '—';
+  }
+  function fmtVolume(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return n.toFixed(0);
+  }
+  function ageText(timestamp) {
+    const age = Math.max(0, Date.now() - Number(timestamp));
+    const mins = Math.floor(age / 60000);
+    if (mins < 1) return 'کمتر از یک دقیقه';
+    if (mins < 60) return mins + ' دقیقه';
+    return Math.floor(mins / 60) + ' ساعت و ' + (mins % 60) + ' دقیقه';
+  }
+
+  function setConnection(mode, text) {
+    state.connection = mode;
+    setText('connectionStatus', text);
+    const dot = $('connectionDot');
+    if (dot) dot.className = 'dot ' + (mode === 'ok' ? 'ok' : mode === 'bad' ? 'bad' : 'pending');
+  }
+
+  function setStage(stage, status, note) {
+    const el = document.querySelector('[data-stage="' + stage + '"]');
+    if (!el) return;
+    el.classList.remove('running', 'done', 'error');
+    if (status === 'running' || status === 'done' || status === 'error') el.classList.add(status);
+    const small = el.querySelector('small');
+    if (small) small.textContent = note || (status === 'done' ? 'کامل شد' : status === 'running' ? 'در حال اجرا…' : status === 'error' ? 'خطا' : 'در انتظار');
+    updateProgress();
+  }
+  function resetStages() {
+    stageOrder.forEach(function (stage) {
+      const el = document.querySelector('[data-stage="' + stage + '"]');
+      if (el) {
+        el.classList.remove('running', 'done', 'error');
+        const small = el.querySelector('small');
+        if (small) small.textContent = 'در انتظار';
+      }
+    });
+    const bar = $('progressBar');
+    if (bar) bar.style.width = '0%';
+    const badge = $('progressBadge');
+    if (badge) { badge.className = 'badge idle'; badge.textContent = 'آماده'; }
+  }
+  function updateProgress() {
+    const stages = Array.from(document.querySelectorAll('.stage'));
+    const done = stages.filter(function (el) { return el.classList.contains('done'); }).length;
+    const running = stages.filter(function (el) { return el.classList.contains('running'); }).length;
+    const pct = Math.round(((done + running * 0.35) / Math.max(1, stages.length)) * 100);
+    const bar = $('progressBar');
+    if (bar) bar.style.width = Math.min(100, pct) + '%';
+    const badge = $('progressBadge');
+    if (badge) {
+      badge.className = 'badge ' + (running ? 'running' : done === stages.length ? 'done' : 'idle');
+      badge.textContent = running ? 'در حال اجرا ' + pct + '%' : done === stages.length ? 'تکمیل شد' : 'آماده';
+    }
+  }
+  function showError(message) {
+    const panel = $('errorPanel');
+    if (!panel) return;
+    panel.textContent = message || 'خطای نامشخص رخ داد.';
+    panel.classList.remove('hidden');
+  }
+  function clearError() { show('errorPanel', false); }
+
+  async function apiFetch(path, options) {
+    const opts = options || {};
+    const timeout = opts.timeout || TIMEOUT_MS;
+    const retries = Number.isInteger(opts.retries) ? opts.retries : 2;
+    let lastError = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(function () { controller.abort(); }, timeout);
+      try {
+        const response = await fetch(API_ROOT + path, {
+          method: 'GET',
+          signal: controller.signal,
+          cache: 'no-store',
+          headers: { 'Accept': 'application/json' }
+        });
+        clearTimeout(timer);
+        if (!response.ok) {
+          if (response.status === 429 || response.status === 418) {
+            throw new Error('محدودیت نرخ درخواست بایننس (HTTP ' + response.status + '). لطفاً کمی بعد تلاش کنید.');
+          }
+          throw new Error('پاسخ نامعتبر از بایننس (HTTP ' + response.status + ').');
+        }
+        const data = await response.json();
+        if (data === null || data === undefined) throw new Error('پاسخ خالی از بایننس دریافت شد.');
+        return data;
+      } catch (error) {
+        clearTimeout(timer);
+        lastError = error && error.name === 'AbortError'
+          ? new Error('زمان پاسخ بایننس بیش از حد طول کشید.')
+          : error;
+        if (attempt < retries) await new Promise(function (resolve) { setTimeout(resolve, 700 * (attempt + 1)); });
+      }
+    }
+    throw lastError || new Error('اتصال به بایننس برقرار نشد.');
+  }
+
+  async function checkConnection(silent) {
+    if (!silent) setConnection('pending', 'در حال بررسی اتصال…');
+    setStage('connection', 'running', 'در حال تست API');
+    try {
+      const ping = await apiFetch('/fapi/v1/ping', { timeout: 8000, retries: 1 });
+      if (ping === null || typeof ping !== 'object') throw new Error('پاسخ ping معتبر نیست.');
+      const time = await apiFetch('/fapi/v1/time', { timeout: 8000, retries: 1 });
+      if (!time || !Number.isFinite(Number(time.serverTime))) throw new Error('زمان سرور بایننس معتبر نیست.');
+      setConnection('ok', 'متصل به بایننس');
+      setStage('connection', 'done', 'اتصال تأیید شد');
+      clearError();
+      return true;
+    } catch (error) {
+      setConnection('bad', 'عدم اتصال');
+      setStage('connection', 'error', 'اتصال ناموفق');
+      if (!silent) showError('اتصال به Binance Futures برقرار نشد: ' + error.message + ' اگر از شبکه محدود استفاده می‌کنید، VPN یا شبکه دیگری را امتحان کنید.');
+      return false;
+    }
+  }
+
+  function normalizeKlines(rows) {
+    if (!Array.isArray(rows) || rows.length < 50) return [];
+    return rows.map(function (row) {
+      return {
+        time: Number(row[0]), open: Number(row[1]), high: Number(row[2]),
+        low: Number(row[3]), close: Number(row[4]), volume: Number(row[5])
+      };
+    }).filter(function (c) {
+      return [c.time, c.open, c.high, c.low, c.close, c.volume].every(Number.isFinite)
+        && c.high >= c.low && c.close > 0;
+    });
+  }
+
+  async function fetchKlines(symbol, interval, limit) {
+    const query = '?symbol=' + encodeURIComponent(symbol) + '&interval=' + encodeURIComponent(interval) + '&limit=' + (limit || 220);
+    const data = await apiFetch('/fapi/v1/klines' + query, { timeout: 12000, retries: 2 });
+    const candles = normalizeKlines(data);
+    if (candles.length < 60) throw new Error('کندل معتبر کافی برای ' + interval + ' دریافت نشد.');
+    return candles;
+  }
+
+  async function loadScanner(silent) {
+    setStage('scan', 'running', 'دریافت بازار');
+    try {
+      const tickers = await apiFetch('/fapi/v1/ticker/24hr', { timeout: 12000, retries: 1 });
+      if (!Array.isArray(tickers)) throw new Error('داده اسکنر آرایه نیست.');
+      const rows = tickers.filter(function (item) {
+        const symbol = String(item.symbol || '');
+        return symbol.endsWith('USDT') && Number(item.quoteVolume) > 5000000;
+      }).map(function (item) {
+        return {
+          symbol: item.symbol,
+          price: Number(item.lastPrice),
+          change: Number(item.priceChangePercent),
+          volume: Number(item.quoteVolume)
+        };
+      }).filter(function (item) { return Number.isFinite(item.price) && Number.isFinite(item.change); })
+        .sort(function (a, b) { return b.volume - a.volume; })
+        .slice(0, 15);
+      if (!rows.length) throw new Error('نماد معتبری در اسکنر پیدا نشد.');
+      state.lastScan = rows;
+      renderScanner(rows);
+      setStage('scan', 'done', rows.length + ' نماد');
+      setText('scannerMeta', rows.length + ' نماد فعال');
+      const meta = $('scannerMeta');
+      if (meta) meta.className = 'badge done';
+      return rows;
+    } catch (error) {
+      setStage('scan', 'error', 'خطای اسکن');
+      setText('scannerMeta', 'اسکنر در دسترس نیست');
+      if (!silent) showError('اسکن بازار ناموفق بود: ' + error.message);
+      return [];
+    }
+  }
+
+  function renderScanner(rows) {
+    const body = $('scannerBody');
+    if (!body) return;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty-cell">داده‌ای برای نمایش وجود ندارد.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (row) {
+      const cls = row.change >= 0 ? 'positive' : 'negative';
+      return '<tr><td><b>' + row.symbol + '</b></td><td>' + fmtPrice(row.price) + '</td><td class="' + cls + '">' + fmtPct(row.change) + '</td><td>' + fmtVolume(row.volume) + '</td><td><button class="mini-btn" data-symbol="' + row.symbol + '">تحلیل</button></td></tr>';
+    }).join('');
+    body.querySelectorAll('[data-symbol]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        const select = $('symbolSelect');
+        const symbol = button.getAttribute('data-symbol');
+        if (select && symbol) {
+          let option = Array.from(select.options).find(function (o) { return o.value === symbol; });
+          if (!option) {
+            option = document.createElement('option');
+            option.value = symbol;
+            option.textContent = symbol;
+            select.appendChild(option);
+          }
+          select.value = symbol;
+        }
+        runAnalysis();
+      });
+    });
+  }
+
+  function renderResult(result) {
+    const section = $('resultSection');
+    if (section) section.classList.remove('hidden');
+    const badge = $('signalBadge');
+    if (badge) {
+      badge.className = 'signal-badge ' + result.signal.toLowerCase();
+      badge.textContent = result.signal;
+    }
+    setHTML('decisionSummary', '<div><strong>' + result.symbol + ' · ' + result.signal + '</strong><p>' + result.summary + '</p></div><div class="score-chip">امتیاز قاعده‌محور<br><b>' + (result.score > 0 ? '+' : '') + result.score + '</b> / 100</div>');
+
+    const plan = result.plan;
+    const metrics = [
+      ['قیمت فعلی', fmtPrice(result.currentPrice)],
+      ['ورود پیشنهادی', plan && plan.ok ? fmtPrice(plan.entry) : '—'],
+      ['حد ضرر', plan && plan.ok ? fmtPrice(plan.stop) : '—'],
+      ['TP1 / TP2 / TP3', plan && plan.ok ? fmtPrice(plan.tp1) + ' / ' + fmtPrice(plan.tp2) + ' / ' + fmtPrice(plan.tp3) : '—'],
+      ['ریسک به ریوارد', plan && plan.ok ? '1 : ' + plan.riskReward : '—'],
+      ['تایم‌فریم', '4H · 1H · 15M'],
+      ['امتیاز', (result.score > 0 ? '+' : '') + result.score + ' از ۱۰۰'],
+      ['اعتبار سیگنال', result.expiry || '—'],
+      ['تازگی داده', result.freshness || '—'],
+      ['POC', result.profile && result.profile.ok ? fmtPrice(result.profile.poc) : '—'],
+      ['VAH / VAL', result.profile && result.profile.ok ? fmtPrice(result.profile.vah) + ' / ' + fmtPrice(result.profile.val) : '—'],
+      ['ساختار', result.structureLabel || '—']
+    ];
+    setHTML('tradeGrid', metrics.map(function (m) {
+      return '<div class="metric"><label>' + m[0] + '</label><b>' + m[1] + '</b></div>';
+    }).join(''));
+
+    function list(items, fallback) {
+      const safe = safeArray(items).filter(Boolean);
+      return safe.length ? safe.map(function (x) { return '<li>' + x + '</li>'; }).join('') : '<li>' + fallback + '</li>';
+    }
+    setHTML('supportingList', list(result.supporting, 'شاهد تأییدکننده‌ای ثبت نشد.'));
+    setHTML('conflictingList', list(result.conflicting, 'شاهد مخالفی ثبت نشد.'));
+    setHTML('invalidationList', list(result.invalidation, 'شرط ابطال اختصاصی ثبت نشد.'));
+    setText('explanationText', result.explanation || result.summary);
+    setText('dataFreshness', 'آخرین کندل ۱۵ دقیقه: ' + (result.freshness || 'نامشخص') + ' · منبع: Binance USD-M Futures · نسخه موتور: ' + VERSION);
+  }
+
+  function renderWaitResult(symbol, reason, extra) {
+    const now = new Date();
+    const expiry = new Date(now.getTime() + 45 * 60000);
+    renderResult({
+      symbol: symbol || '—',
+      signal: 'WAIT',
+      score: 0,
+      currentPrice: extra && extra.price ? extra.price : null,
+      summary: reason,
+      plan: { ok: false },
+      supporting: extra && extra.supporting ? extra.supporting : [],
+      conflicting: extra && extra.conflicting ? extra.conflicting : [reason],
+      invalidation: ['تا زمان تأیید داده و هم‌راستایی روند، هیچ ورودی مجاز نیست.'],
+      explanation: reason + ' سیستم عمداً سیگنال ساختگی تولید نمی‌کند.',
+      expiry: expiry.toLocaleString('fa-IR'),
+      freshness: extra && extra.freshness ? extra.freshness : 'نامشخص',
+      profile: null,
+      structureLabel: 'نامشخص'
+    });
+  }
+
+  function buildAnalysis(symbol, data) {
+    const p2 = window.AITPPhase2;
+    const p3 = window.AITPPhase3;
+    if (!p2 || !p3) throw new Error('ماژول‌های تحلیل Phase 2/3 بارگذاری نشده‌اند.');
+    const htf = data['4h'];
+    const mtf = data['1h'];
+    const ltf = data['15m'];
+    const htfStructure = p2.analyze(htf);
+    const mtfStructure = p2.analyze(mtf);
+    const ltfStructure = p2.analyze(ltf);
+    const htfInd = p3.indicators(htf);
+    const mtfInd = p3.indicators(mtf);
+    const ltfInd = p3.indicators(ltf);
+    const profile = p3.volumeProfile(ltf, 24);
+    const evaluation = p3.evaluateSignal({
+      htfIndicators: htfInd, mtfIndicators: mtfInd, ltfIndicators: ltfInd,
+      htfStructure: htfStructure, ltfStructure: ltfStructure
+    });
+    const price = ltf[ltf.length - 1].close;
+    const plan = evaluation.signal === 'WAIT' ? { ok: false } : p3.buildRiskPlan(evaluation.signal, price, ltfInd.atr14, ltfStructure);
+    const lastCandle = ltf[ltf.length - 1];
+    const freshness = ageText(lastCandle.time) + ' پیش';
+    const expiryTime = new Date(Date.now() + 45 * 60000);
+    const support = evaluation.supporting.slice();
+    const conflict = evaluation.conflicting.slice();
+
+    if (profile.ok) {
+      if (price > profile.vah) conflict.push('قیمت بالای VAH است؛ ریسک بازگشت به میانگین وجود دارد.');
+      else if (price < profile.val) conflict.push('قیمت زیر VAL است؛ ریسک بازگشت به میانگین وجود دارد.');
+      else support.push('قیمت داخل ناحیه ارزش حجمی (VAL تا VAH) قرار دارد.');
+    }
+    if (ltfStructure.fvgs.length) support.push('ناحیه FVG در تایم ۱۵ دقیقه شناسایی شد (' + ltfStructure.fvgs.length + ' ناحیه).');
+    if (ltfStructure.orderBlocks.length) support.push('بلوک سفارش احتمالی در ساختار ۱۵ دقیقه شناسایی شد.');
+    if (ltfStructure.eqh.length || ltfStructure.eql.length) support.push('سطوح EQH/EQL برای نقدینگی شناسایی شد.');
+    if (!plan.ok && evaluation.signal !== 'WAIT') conflict.push(plan.reason || 'برنامه ریسک معتبر ساخته نشد.');
+    if (!Number.isFinite(ltfInd.atr14) || ltfInd.atr14 <= 0) conflict.push('ATR معتبر نیست.');
+
+    let invalidation = ['بسته‌شدن کندل ۱۵ دقیقه‌ای خلاف جهت سیگنال، سیگنال را باطل می‌کند.'];
+    if (plan.ok) invalidation.push('عبور قیمت از حد ضرر ' + fmtPrice(plan.stop) + ' بدون بازگشت.');
+    if (ltfStructure.bos) invalidation.push('شکست ساختار ' + (evaluation.signal === 'LONG' ? 'صعودی' : 'نزولی') + ' و از دست رفتن BOS اخیر.');
+
+    return {
+      symbol: symbol,
+      signal: evaluation.signal,
+      score: evaluation.score,
+      calibratedScore: evaluation.calibratedScore,
+      currentPrice: price,
+      plan: plan,
+      summary: evaluation.reason,
+      explanation: evaluation.reason + ' این تصمیم از داده واقعی ۴ ساعت، ۱ ساعت و ۱۵ دقیقه و فیلترهای محافظه‌کارانه ساخته شده است.',
+      supporting: support,
+      conflicting: conflict,
+      invalidation: invalidation,
+      expiry: expiryTime.toLocaleString('fa-IR'),
+      freshness: freshness,
+      profile: profile,
+      structureLabel: ltfStructure.trend === 'bullish' ? 'صعودی' : ltfStructure.trend === 'bearish' ? 'نزولی' : 'خنثی',
+      details: { htfInd: htfInd, mtfInd: mtfInd, ltfInd: ltfInd, htfStructure: htfStructure, mtfStructure: mtfStructure, ltfStructure: ltfStructure }
+    };
+  }
+
+  async function runAnalysis() {
+    if (state.running) return;
+    state.running = true;
+    const button = $('analysisBtn');
+    if (button) button.disabled = true;
+    clearError();
+    show('resultSection', false);
+    resetStages();
+    setText('runHint', 'تحلیل در حال اجراست. لطفاً صفحه را نبندید.');
+    const startedAt = Date.now();
+
+    try {
+      const connected = await checkConnection(false);
+      if (!connected) {
+        renderWaitResult(getSelectedSymbol(), 'اتصال به Binance Futures برقرار نشد؛ تحلیل متوقف شد.', { conflicting: ['بدون اتصال، هیچ داده بازاری معتبر نیست.'] });
+        return;
+      }
+
+      await loadScanner(true);
+      const symbol = getSelectedSymbol();
+      setStage('data', 'running', 'دریافت ۳ تایم‌فریم');
+      const data = {};
+      data['4h'] = await fetchKlines(symbol, '4h', 220);
+      setStage('data', 'running', '۴ ساعت ✓');
+      data['1h'] = await fetchKlines(symbol, '1h', 220);
+      setStage('data', 'running', '۱ ساعت ✓');
+      data['15m'] = await fetchKlines(symbol, '15m', 220);
+      setStage('data', 'done', '۳ تایم‌فریم');
+
+      setStage('indicators', 'running', 'محاسبه EMA/RSI/ATR');
+      const p3 = window.AITPPhase3;
+      const p2 = window.AITPPhase2;
+      if (!p3 || !p2) throw new Error('Phase 2/3 در دسترس نیست.');
+      const htfInd = p3.indicators(data['4h']);
+      const mtfInd = p3.indicators(data['1h']);
+      const ltfInd = p3.indicators(data['15m']);
+      if (![htfInd.ema50, mtfInd.ema50, ltfInd.atr14].every(Number.isFinite)) {
+        throw new Error('اندیکاتورهای کلیدی مقدار معتبر تولید نکردند.');
+      }
+      setStage('indicators', 'done', 'EMA/RSI/ATR');
+
+      setStage('structure', 'running', 'SMC / BOS / FVG');
+      const htfStructure = p2.analyze(data['4h']);
+      const ltfStructure = p2.analyze(data['15m']);
+      if (!htfStructure.ok || !ltfStructure.ok) throw new Error('ساختار بازار قابل محاسبه نبود.');
+      setStage('structure', 'done', 'ساختار کامل');
+
+      setStage('volume', 'running', 'POC / VAH / VAL');
+      const profile = p3.volumeProfile(data['15m'], 24);
+      if (!profile.ok) throw new Error(profile.reason || 'پروفایل حجم نامعتبر است.');
+      setStage('volume', 'done', 'پروفایل حجم');
+
+      setStage('signal', 'running', 'اعمال فیلترها');
+      const result = buildAnalysis(symbol, data);
+      state.analysis = result;
+      setStage('signal', 'done', result.signal);
+      renderResult(result);
+      setText('runHint', 'تحلیل کامل شد در ' + ((Date.now() - startedAt) / 1000).toFixed(1) + ' ثانیه.');
+    } catch (error) {
+      console.error('Analysis failure:', error);
+      const message = error && error.message ? error.message : 'خطای نامشخص در تحلیل.';
+      showError('تحلیل متوقف شد: ' + message);
+      const current = stageOrder.find(function (stage) {
+        const el = document.querySelector('[data-stage="' + stage + '"]');
+        return el && el.classList.contains('running');
+      });
+      if (current) setStage(current, 'error', 'متوقف شد');
+      renderWaitResult(getSelectedSymbol(), 'داده معتبر برای صدور سیگنال کافی نبود: ' + message, {
+        conflicting: [message],
+        freshness: 'نامشخص'
+      });
+      setText('runHint', 'تحلیل با خطا متوقف شد؛ دلیل در پنل خطا نمایش داده شد.');
+    } finally {
+      state.running = false;
+      if (button) button.disabled = false;
+      updateProgress();
+    }
+  }
+
+  function getSelectedSymbol() {
+    const select = $('symbolSelect');
+    return select && select.value ? select.value : 'BTCUSDT';
+  }
+
+  const roadmapFeatures = [
+    ['اتصال Binance Futures', true], ['اسکنر ۲۴ ساعته', true], ['چند تایم‌فریمی', true],
+    ['EMA 20/50/200', true], ['RSI 14', true], ['ATR 14', true], ['ساختار SMC', true],
+    ['BOS', true], ['CHoCH', true], ['FVG', true], ['Order Block احتمالی', true],
+    ['EQH / EQL', true], ['Liquidity Sweep', true], ['Volume Profile', true],
+    ['POC / VAH / VAL', true], ['حد ضرر مبتنی بر ATR', true], ['TP1/TP2/TP3', true],
+    ['فیلتر محافظه‌کارانه', true], ['حالت WAIT صادقانه', true], ['PWA و Service Worker', true],
+    ['پشتیبانی RTL فارسی', true], ['طراحی موبایل', true], ['گزارش شواهد', true],
+    ['اعتبار و انقضای سیگنال', true], ['مدیریت خطا و Timeout', true], ['جلوگیری از اجرای تکراری', true],
+    ['اسکن چندنمادی خودکار', false], ['آموزش مدل ML', false], ['بک‌تست تاریخی', false],
+    ['ورود چندپله‌ای', false], ['Trailing Stop', false], ['هشدار Telegram', false],
+    ['هشدار ایمیل', false], ['حساب کاربری', false], ['ذخیره واچ‌لیست', false],
+    ['داشبورد سود و زیان', false], ['اتصال به صرافی دیگر', false], ['تحلیل Order Flow', false],
+    ['داده Open Interest', false], ['Funding Rate', false], ['Long/Short Ratio', false],
+    ['Liquidation Heatmap', false], ['داده On-chain', false], ['تحلیل اخبار', false],
+    ['تشخیص الگوی کندلی', false], ['Harmonic Patterns', false], ['Elliott Wave', false],
+    ['Ichomoku', false], ['Bollinger Bands', false], ['MACD', false], ['Stochastic', false],
+    ['Divergence Detection', false], ['Multi-symbol Ranking', false], ['Paper Trading', false],
+    ['ژورنال معاملات', false], ['گزارش PDF', false], ['اشتراک‌گذاری سیگنال', false],
+    ['API شخصی', false], ['احراز هویت', false], ['پنل مدیریت', false], ['چند زبانه', false],
+    ['حالت آفلاین کامل', false], ['همگام‌سازی ابری', false], ['تحلیل سبد', false],
+    ['مدیریت ریسک پورتفوی', false], ['Kalman Filter', false], ['Monte Carlo', false]
+  ];
+
+  function renderRoadmap() {
+    const grid = $('roadmapGrid');
+    if (!grid) return;
+    grid.innerHTML = roadmapFeatures.map(function (item) {
+      return '<div class="road-item ' + (item[1] ? 'done' : '') + '"><span class="road-mark"></span><span>' + item[0] + '</span></div>';
+    }).join('');
+    setText('roadmapMeta', roadmapFeatures.filter(function (x) { return x[1]; }).length + ' فعال از ۶۷');
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').then(function (registration) {
+        state.serviceWorkerRegistration = registration;
+        if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        registration.addEventListener('updatefound', function () {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              setText('runHint', 'نسخه جدید آماده است؛ صفحه را یک بار ببندید و باز کنید.');
+            }
+          });
+        });
+      }).catch(function (error) { console.warn('Service worker registration failed:', error); });
+    });
+  }
+
+  function bindEvents() {
+    const button = $('analysisBtn');
+    if (button) button.addEventListener('click', runAnalysis);
+    const retry = $('retryConnectionBtn');
+    if (retry) retry.addEventListener('click', async function () {
+      retry.disabled = true;
+      await checkConnection(false);
+      await loadScanner(true);
+      retry.disabled = false;
+    });
+    const select = $('symbolSelect');
+    if (select) select.addEventListener('change', function () {
+      setText('runHint', 'نماد انتخاب شد. برای تحلیل دکمه اصلی را بزنید.');
+    });
+    document.querySelectorAll('[data-symbol]').forEach(function (el) {
+      el.addEventListener('click', runAnalysis);
+    });
+  }
+
+  async function init() {
+    setText('appVersion', 'v' + VERSION);
+    bindEvents();
+    renderRoadmap();
+    registerServiceWorker();
+    const ok = await checkConnection(true);
+    if (ok) await loadScanner(true);
+    if (!ok) setText('runHint', 'اتصال به بایننس برقرار نشد. دکمه ↻ را بزنید یا شبکه/VPN را بررسی کنید.');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.AITradingPro = Object.freeze({
+    version: VERSION,
+    runAnalysis: runAnalysis,
+    checkConnection: checkConnection,
+    getState: function () { return JSON.parse(JSON.stringify({ version: state.connection, running: state.running })); }
   });
-  await Promise.all(workers);
-  results.sort((a,b)=>b.score-a.score);renderRows(results);
-  set("progress","۳/۴ کنترل کیفیت داده و رتبه‌بندی فرصت‌ها...");
-  const best=results.find(x=>x.valid);
-  if(best){showBest(best);set("marketState","فرصت مقدماتی پیدا شد")}
-  else{set("marketState","فرصت تأییدشده پیدا نشد");set("summary","هیچ قرارداد از فیلترهای مقدماتی عبور نکرد. برای جلوگیری از سیگنال اجباری، نتیجه WAIT است.")}
-  const errors=results.filter(x=>x.reason==="داده ناقص یا خطای API").length;
-  $("health").innerHTML=[
-   `<li>قراردادهای فعال شناسایی‌شده: ${active.size}</li>`,
-   `<li>تحلیل عمیق 4H/1H/15M/5M: ${sample.length} قرارداد پرحجم، نه تمام قراردادها</li>`,
-   `<li>موارد دارای خطای داده در نمونه: ${errors}</li>`,
-   `<li>منبع قیمت و کندل: Binance USD-M Futures API عمومی</li>`,
-   `<li>اخبار، دفتر سفارش تاریخی، Footprint، CVD، داده نهنگ‌ها و توکنومیک در این مرحله وصل نیستند</li>`,
-   `<li>امتیاز فنی کالیبره نشده و بک‌تست مستقل هنوز انجام نشده است</li>`
-  ].join("");
-  set("progress",`۴/۴ تمام شد. ${best?"یک فرصت مقدماتی یافت شد؛ پیش از هر تصمیم بررسی دستی لازم است.":"هیچ فرصت واجد شرایطی یافت نشد؛ WAIT."}`);
- }catch(e){
-  $("connection").textContent="اتصال ناموفق";set("marketState","داده در دسترس نیست");
-  set("summary","به دلیل خطای دریافت داده، سیگنال صادر نشد: "+e.message);
-  set("progress","اینترنت، دسترسی Binance API یا محدودیت منطقه‌ای را بررسی کنید.");
-  $("health").innerHTML="<li>دریافت داده ناموفق بود؛ هیچ سیگنالی صادر نشد.</li>";
- }finally{btn.disabled=false}
-}
-$("run").addEventListener("click",analyze);
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();

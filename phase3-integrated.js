@@ -1,42 +1,258 @@
-/* V8 Phase 3: independent conservative confluence gate.
-   Candle-derived SMC and Volume Profile estimates; not order-level data. */
-(()=>{"use strict";
-const API="https://fapi.binance.com", $=id=>document.getElementById(id);
-const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
-const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:8});
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function get(path){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(API+path,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
-const ema=(a,p)=>{if(a.length<p)return NaN;let x=a[0],k=2/(p+1);for(let i=1;i<a.length;i++)x=a[i]*k+x*(1-k);return x};
-function atr(k,n=14){const tr=[];for(let i=1;i<k.length;i++)tr.push(Math.max(+k[i][2]- +k[i][3],Math.abs(+k[i][2]- +k[i-1][4]),Math.abs(+k[i][3]- +k[i-1][4])));const q=tr.slice(-n);return q.length?q.reduce((s,v)=>s+v,0)/q.length:NaN}
-function pivots(k){const hi=[],lo=[];for(let i=3;i<k.length-3;i++){let H=true,L=true;for(let j=i-3;j<=i+3;j++){if(i===j)continue;if(+k[j][2]>=+k[i][2])H=false;if(+k[j][3]<=+k[i][3])L=false}if(H)hi.push({i,p:+k[i][2]});if(L)lo.push({i,p:+k[i][3]})}return{hi,lo}}
-function smc(k){const p=pivots(k),last=k.at(-1),sh=p.hi.at(-1),sl=p.lo.at(-1);let bias=0,structure="بدون شکست واضح";if(sh&&+last[4]>sh.p){bias=1;structure="شکست سقف / BOS احتمالی صعودی"}else if(sl&&+last[4]<sl.p){bias=-1;structure="شکست کف / BOS احتمالی نزولی"}else{const recent=k.slice(-12);if(sh&&recent.some(x=>+x[4]>sh.p)&&+last[4]<sh.p){bias=-1;structure="CHoCH احتمالی نزولی"}else if(sl&&recent.some(x=>+x[4]<sl.p)&&+last[4]>sl.p){bias=1;structure="CHoCH احتمالی صعودی"}}
-let fvg="ندارد",fvgDir=0;for(let i=k.length-2;i>=2;i--){if(+k[i][3]>+k[i-2][2]){fvg="FVG صعودی";fvgDir=1;break}if(+k[i][2]<+k[i-2][3]){fvg="FVG نزولی";fvgDir=-1;break}}
-let ob="ندارد";if(bias===1){for(let i=k.length-3;i>=Math.max(0,k.length-18);i--)if(+k[i][4]<+k[i][1]&&k.slice(i+1,i+4).some(x=>+x[4]>+k[i][2])){ob="تقاضای احتمالی";break}}if(bias===-1){for(let i=k.length-3;i>=Math.max(0,k.length-18);i--)if(+k[i][4]>+k[i][1]&&k.slice(i+1,i+4).some(x=>+x[4]<+k[i][3])){ob="عرضه احتمالی";break}}
-const stop=!!((sh&&+last[2]>sh.p&&+last[4]<sh.p)||(sl&&+last[3]<sl.p&&+last[4]>sl.p));
-return{bias,structure,fvg,fvgDir,ob,stop};}
-function volumeProfile(k,bins= fortyEight()){const lo=Math.min(...k.map(x=>+x[3])),hi=Math.max(...k.map(x=>+x[2]));if(!(hi>lo))throw Error("دامنه قیمت نامعتبر");const step=(hi-lo)/bins,vol=Array(bins).fill(0);for(const x of k){const typical=(+x[2]+ +x[3]+ +x[4])/3;const ix=Math.max(0,Math.min(bins-1,Math.floor((typical-lo)/step)));vol[ix]+=+x[5]}const total=vol.reduce((a,b)=>a+b,0),poc=vol.indexOf(Math.max(...vol));let l=poc,r=poc,acc=vol[poc];while(acc<total*.70&&(l>0||r<bins-1)){const lv=l>0?vol[l-1]:-1,rv=r<bins-1?vol[r+1]:-1;if(rv>lv){r++;acc+=vol[r]}else{l--;acc+=vol[l]}}return{poc:lo+(poc+.5)*step,vah:lo+(r+1)*step,val:lo+l*step}}
-function fortyEight(){return 48}
-function clear(){for(const id of ["symbol","price","direction","entryQuality","sl","tp1","tp2","tp3","rr","expiry","evidence","vp-poc","vp-vah","vp-val","vp-position"])set(id,"—");set("decision","WAIT");if($("decision"))$("decision").className="wait";set("confidence","—")}
-function applySignal(x){const long=x.bias===1,p=x.price,r=1.5*x.atr,sl=long?p-r:p+r;const targets=long?[p+r,p+2*r,p+3*r]:[p-r,p-2*r,p-3*r];set("decision",long?"LONG":"SHORT");if($("decision"))$("decision").className=long?"up":"down";set("confidence",`${x.score}/100 · امتیاز هم‌جهتی آزمایشی`);set("symbol",x.symbol);set("price",fmt(p));set("direction",long?"صعودی":"نزولی");set("entryQuality","هم‌جهتی مقدماتی؛ تأیید دستی لازم");set("sl",fmt(sl));set("tp1",fmt(targets[0]));set("tp2",fmt(targets[1]));set("tp3",fmt(targets[2]));set("rr","1:1 / 1:2 / 1:3 · ATR");set("expiry","۱۵ دقیقه؛ سپس تحلیل مجدد");set("evidence",`هم‌جهتی 4H/1H/15M/5M + ساختار ${x.smc.structure} + قیمت نسبت به POC در ناحیه ارزش. VP تخمینی؛ ${x.reason}`);set("summary",`فرصت ${x.symbol} از فیلتر هم‌جهتی چندتایم‌فریم، ساختار کندلی و Volume Profile تخمینی عبور کرده است. این خروجی آزمایشی است و هنوز بک‌تست/کالیبراسیون نشده.`)}
-async function run(){const btn=$("run");if(btn)btn.disabled=true;clear();set("vp-status","در حال دریافت داده و محاسبه هم‌جهتی...");set("progress","مرحله ۳/۴: اجرای موتور ترکیبی SMC + Volume Profile روی ۸ قرارداد پرحجم...");
-try{const [info,ticks]=await Promise.all([get("/fapi/v1/exchangeInfo"),get("/fapi/v1/ticker/24hr")]);const active=new Set(info.symbols.filter(s=>s.status==="TRADING"&&s.contractType==="PERPETUAL"&&s.quoteAsset==="USDT").map(s=>s.symbol));const top=ticks.filter(t=>active.has(t.symbol)&&+t.quoteVolume>0).sort((a,b)=>+b.quoteVolume-+a.quoteVolume).slice(0,8);set("symbolsCount",active.size.toLocaleString("en-US"));set("deepCount","8 (مرحله ترکیبی)");set("updated",new Date().toLocaleString("fa-IR"));set("connection","Binance API متصل");let idx=0;const out=[];const workers=Array.from({length:2},async()=>{while(idx<top.length){const t=top[idx++];try{const [k4,k1,k15,k5]=await Promise.all(["4h","1h","15m","5m"].map(tf=>get(`/fapi/v1/klines?symbol=${t.symbol}&interval=${tf}&limit=100`)));const ks=[k4,k1,k15,k5].map(a=>a.slice(0,-1));if(ks.some(a=>a.length<55))throw Error("کندل ناکافی");const trends=ks.map(a=>ema(a.map(x=>+x[4]),20)>ema(a.map(x=>+x[4]),50)?1:-1);const aligned=trends.every(v=>v===trends[0]);const p=+t.lastPrice, e15=ema(ks[2].map(x=>+x[4]),20),a=atr(ks[2]);const late=Math.abs(p-e15)>Math.max(a*1.5,p*.008);const s=smc(ks[2]);const vp=volumeProfile(ks[2]);const inValue=p>=vp.val&&p<=vp.vah;const vpAligned=trends[0]===1?p>vp.poc&&p<=vp.vah:p<vp.poc&&p>=vp.val;const rsiCloses=ks[2].map(x=>+x[4]);const vwapVol=ks[2].slice(-20);const vAvg=vwapVol.slice(0,-1).reduce((z,x)=>z+ +x[5],0)/Math.max(1,vwapVol.length-1);const volOk=+ks[2].at(-1)[5]>vAvg*.7;const confluence=aligned&&trends[3]===trends[2]&&!late&&s.bias===trends[0]&&vpAligned&&inValue&&volOk&&Number.isFinite(a)&&a>0;const score=(aligned?25:0)+(trends[3]===trends[2]?10:0)+(s.bias===trends[0]&&s.bias!==0?25:0)+(vpAligned?20:0)+(inValue?10:0)+(volOk?10:0)-(late?30:0);out.push({symbol:t.symbol,price:p,change:+t.priceChangePercent,bias:trends[0],atr:a,score,confluence,late,smc:s,vp,reason:`هم‌جهتی ${aligned?"تأیید":"رد"}؛ ساختار ${s.bias===trends[0]?"همسو":"ناسازگار"}؛ VP ${vpAligned?"همسو":"ناسازگار"}؛ ورود دیرهنگام ${late?"بله":"خیر"}`});}catch(e){out.push({symbol:t.symbol,price:+t.lastPrice,score:0,confluence:false,reason:"داده ناکافی یا خطا"})}await sleep(100)}});await Promise.all(workers);out.sort((a,b)=>b.score-a.score);const best=out.find(x=>x.confluence);const smcBody=$("smc-rows");if(smcBody)smcBody.innerHTML=out.map(x=>`<tr><td>${x.symbol}</td><td>${x.smc?.structure||"داده ناقص"}</td><td>${x.smc?.fvg||"—"}</td><td>${x.smc?.ob||"—"}</td><td>${x.smc?.stop?"احتمال شکار":"تشخیص نشد"}</td><td>${x.confluence?"هم‌جهتی مقدماتی":"تأیید نشد"}</td></tr>`).join("");set("smc-status",`موتور ترکیبی، ${out.length} قرارداد را بررسی کرد؛ فقط هم‌جهتی‌های کامل می‌توانند از فیلتر عبور کنند.`);
-const vp=best?.vp||out.find(x=>x.vp)?.vp;if(vp){set("vp-poc",fmt(vp.poc));set("vp-vah",fmt(vp.vah));set("vp-val",fmt(vp.val));set("vp-position",best?(best.price>vp.poc?"بالای POC":"پایین POC"):"بدون سیگنال معتبر")}set("vp-status","POC/VAH/VAL از ۱۰۰ کندل بسته‌شده 15M و حجم کندل تخمین زده شده‌اند؛ داده معامله‌به‌معامله نیست.");
-if(best){applySignal({...best,bias:best.bias,smc:best.smc,reason:best.reason});set("progress",`تحلیل ترکیبی تکمیل شد؛ ${best.symbol} از فیلترهای آزمایشی عبور کرد.`)}else{set("decision","WAIT");if($("decision"))$("decision").className="wait";set("confidence","بدون امتیاز تأییدشده");set("summary","هیچ قرارداد هم‌زمان از فیلتر چندتایم‌فریم، ساختار بازار و Volume Profile تخمینی عبور نکرد. نتیجه WAIT برای جلوگیری از اجبار سیگنال.");set("progress","تحلیل ترکیبی تکمیل شد؛ هیچ فرصت واجد شرایطی پیدا نشد.");}
-if($("health"))$("health").innerHTML=`<li>قراردادهای فعال: ${active.size}</li><li>تحلیل ترکیبی: ${out.length} قرارداد پرحجم</li><li>تایم‌فریم‌ها: 4H/1H/15M/5M؛ کندل جاری حذف شده است</li><li>SMC و Volume Profile مبتنی بر OHLCV و تقریبی‌اند</li><li>Footprint، Delta/CVD، اخبار زنده و داده نهنگ‌ها هنوز وصل نیستند</li><li>امتیاز و فیلترها هنوز بک‌تست و کالیبره نشده‌اند</li>`;if($("rows"))$("rows").innerHTML=out.map(x=>`<tr><td>${x.symbol}</td><td>${fmt(x.price)}</td><td>${x.change?.toFixed(2)??"—"}%</td><td>${x.bias===1?"صعودی":x.bias===-1?"نزولی":"—"}</td><td>${x.score}/100</td><td>${x.confluence?"عبور از فیلتر آزمایشی":"WAIT"}</td></tr>`).join("");}
-catch(e){set("vp-status","خطا در تحلیل ترکیبی: "+e.message);set("decision","WAIT");if($("decision"))$("decision").className="wait";set("summary","به علت خطای داده یا اتصال، سیگنال صادر نشد.");set("progress","خطای دریافت داده؛ دوباره بعداً تلاش کنید.");}
-finally{if(btn)btn.disabled=false}}
-const button=$("run"),progressNode=$("progress");let phase3Started=false;
-if(button&&progressNode){
- button.addEventListener("click",()=>{phase3Started=false;set("vp-status","پس از پایان اسکن پایه، فیلتر ترکیبی اجرا می‌شود...")});
- const progressObserver=new MutationObserver(()=>{
-  const msg=progressNode.textContent||"";
-  if(!phase3Started&&(msg.includes("۴/۴ تمام شد")||msg.includes("دریافت داده ناموفق بود"))){
-   phase3Started=true;run();
+/* AI Trading Pro V8 - Phase 3: indicators, volume profile and risk planning. */
+(function (global) {
+  'use strict';
+
+  function finite(n) { return Number.isFinite(Number(n)); }
+
+  function ema(values, period) {
+    if (!Array.isArray(values) || values.length < period) return NaN;
+    var k = 2 / (period + 1);
+    var out = values[0];
+    for (var i = 1; i < values.length; i++) out = values[i] * k + out * (1 - k);
+    return out;
   }
- });
- progressObserver.observe(progressNode,{childList:true,characterData:true,subtree:true});
-}
-const engineRows=[["08 SMC & ICT Engine","فعال آزمایشی: BOS/CHoCH و الگوهای کندلی محدود"],["09 Order Block (OB)","فعال آزمایشی: ناحیه احتمالی کندلی"],["13 Fair Value Gap (FVG)","فعال آزمایشی: FVG کندلی"],["15 BOS & CHoCH","فعال آزمایشی: Swing break"],["16 Liquidity Mapping","فعال آزمایشی: Swing liquidity"],["22 Volume Profile Engine","فعال تخمینی: POC/VAH/VAL از OHLCV"],["24 Stop Hunt Detector","فعال آزمایشی: sweep سایه/بازگشت"]];
-function updateStatuses(){const el=$("engines");if(!el)return;for(const node of el.querySelectorAll(".engine"))for(const [name,label] of engineRows)if(node.textContent.includes(name)){const b=node.querySelector(".status");if(b)b.textContent=label}}
-const observer=new MutationObserver(updateStatuses);if($("engines")){observer.observe($("engines"),{childList:true,subtree:true});updateStatuses()}
-})();
+
+  function emaSeries(values, period) {
+    if (!Array.isArray(values) || values.length < period) return [];
+    var k = 2 / (period + 1);
+    var out = [];
+    var prev = values.slice(0, period).reduce(function (a, b) { return a + b; }, 0) / period;
+    out[period - 1] = prev;
+    for (var i = period; i < values.length; i++) {
+      prev = values[i] * k + prev * (1 - k);
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function rsi(values, period) {
+    period = period || 14;
+    if (!Array.isArray(values) || values.length <= period) return NaN;
+    var gain = 0;
+    var loss = 0;
+    for (var i = 1; i <= period; i++) {
+      var diff = values[i] - values[i - 1];
+      if (diff >= 0) gain += diff; else loss -= diff;
+    }
+    var avgGain = gain / period;
+    var avgLoss = loss / period;
+    for (var j = period + 1; j < values.length; j++) {
+      var d = values[j] - values[j - 1];
+      avgGain = (avgGain * (period - 1) + Math.max(d, 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(-d, 0)) / period;
+    }
+    if (avgLoss === 0) return 100;
+    var rs = avgGain / avgLoss;
+    return 100 - 100 / (1 + rs);
+  }
+
+  function atr(candles, period) {
+    period = period || 14;
+    if (!Array.isArray(candles) || candles.length <= period) return NaN;
+    var trs = [];
+    for (var i = 1; i < candles.length; i++) {
+      var c = candles[i];
+      var p = candles[i - 1];
+      trs.push(Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)));
+    }
+    var sum = trs.slice(0, period).reduce(function (a, b) { return a + b; }, 0);
+    var value = sum / period;
+    for (var j = period; j < trs.length; j++) value = (value * (period - 1) + trs[j]) / period;
+    return value;
+  }
+
+  function indicators(candles) {
+    var closes = candles.map(function (c) { return c.close; });
+    var last = closes[closes.length - 1];
+    var e20 = emaSeries(closes, 20);
+    var e50 = emaSeries(closes, 50);
+    var e200 = emaSeries(closes, 200);
+    return {
+      close: last,
+      ema20: e20.length ? e20[e20.length - 1] : NaN,
+      ema50: e50.length ? e50[e50.length - 1] : NaN,
+      ema200: e200.length ? e200[e200.length - 1] : NaN,
+      rsi14: rsi(closes, 14),
+      atr14: atr(candles, 14)
+    };
+  }
+
+  function volumeProfile(candles, binCount) {
+    binCount = binCount || 24;
+    var rows = candles.slice(-160).filter(function (c) {
+      return finite(c.high) && finite(c.low) && finite(c.volume) && c.volume > 0;
+    });
+    if (rows.length < 10) return { ok: false, reason: 'داده کافی برای پروفایل حجم موجود نیست.' };
+    var min = Math.min.apply(null, rows.map(function (c) { return c.low; }));
+    var max = Math.max.apply(null, rows.map(function (c) { return c.high; }));
+    if (!(max > min)) return { ok: false, reason: 'دامنه قیمت نامعتبر است.' };
+    var step = (max - min) / binCount;
+    var bins = new Array(binCount).fill(0);
+    rows.forEach(function (c) {
+      var typical = (c.high + c.low + c.close) / 3;
+      var idx = Math.min(binCount - 1, Math.max(0, Math.floor((typical - min) / step)));
+      bins[idx] += c.volume;
+    });
+    var pocIndex = bins.indexOf(Math.max.apply(null, bins));
+    var total = bins.reduce(function (a, b) { return a + b; }, 0);
+    var selected = new Set([pocIndex]);
+    var covered = bins[pocIndex];
+    var left = pocIndex - 1;
+    var right = pocIndex + 1;
+    while (covered < total * 0.7 && (left >= 0 || right < binCount)) {
+      var lv = left >= 0 ? bins[left] : -1;
+      var rv = right < binCount ? bins[right] : -1;
+      if (rv >= lv) { selected.add(right); covered += Math.max(rv, 0); right++; }
+      else { selected.add(left); covered += Math.max(lv, 0); left--; }
+    }
+    var indexes = Array.from(selected);
+    return {
+      ok: true,
+      poc: min + (pocIndex + 0.5) * step,
+      vah: min + (Math.max.apply(null, indexes) + 1) * step,
+      val: min + Math.min.apply(null, indexes) * step,
+      totalVolume: total
+    };
+  }
+
+  function roundPrice(value) {
+    if (!Number.isFinite(value)) return NaN;
+    if (value >= 1000) return Math.round(value * 10) / 10;
+    if (value >= 1) return Math.round(value * 10000) / 10000;
+    return Math.round(value * 100000000) / 100000000;
+  }
+
+  function buildRiskPlan(direction, price, atrValue, structure) {
+    if (!Number.isFinite(price) || !Number.isFinite(atrValue) || atrValue <= 0) {
+      return { ok: false, reason: 'ATR یا قیمت معتبر نیست؛ برنامه ریسک قابل ساخت نیست.' };
+    }
+    var risk = atrValue * 1.5;
+    if (direction === 'LONG') {
+      var longStop = price - risk;
+      var longSwing = structure && structure.swings && structure.swings.lows.length
+        ? structure.swings.lows[structure.swings.lows.length - 1].price : null;
+      if (longSwing && longSwing < price && price - longSwing < risk * 1.8) {
+        longStop = Math.min(longStop, longSwing - atrValue * 0.15);
+      }
+      var longRisk = price - longStop;
+      return {
+        ok: longRisk > 0,
+        entry: roundPrice(price),
+        stop: roundPrice(longStop),
+        tp1: roundPrice(price + longRisk),
+        tp2: roundPrice(price + longRisk * 2),
+        tp3: roundPrice(price + longRisk * 3),
+        riskReward: 3,
+        risk: longRisk
+      };
+    }
+    if (direction === 'SHORT') {
+      var shortStop = price + risk;
+      var shortSwing = structure && structure.swings && structure.swings.highs.length
+        ? structure.swings.highs[structure.swings.highs.length - 1].price : null;
+      if (shortSwing && shortSwing > price && shortSwing - price < risk * 1.8) {
+        shortStop = Math.max(shortStop, shortSwing + atrValue * 0.15);
+      }
+      var shortRisk = shortStop - price;
+      return {
+        ok: shortRisk > 0,
+        entry: roundPrice(price),
+        stop: roundPrice(shortStop),
+        tp1: roundPrice(price - shortRisk),
+        tp2: roundPrice(price - shortRisk * 2),
+        tp3: roundPrice(price - shortRisk * 3),
+        riskReward: 3,
+        risk: shortRisk
+      };
+    }
+    return { ok: false, reason: 'جهت سیگنال مشخص نیست.' };
+  }
+
+  function evaluateSignal(context) {
+    var htf = context.htfIndicators;
+    var mtf = context.mtfIndicators;
+    var ltf = context.ltfIndicators;
+    var structure = context.ltfStructure;
+    var htfStructure = context.htfStructure;
+    var score = 0;
+    var supporting = [];
+    var conflicting = [];
+
+    if (!htf || !mtf || !ltf || !structure || !structure.ok) {
+      return { signal: 'WAIT', score: 0, supporting: [], conflicting: ['داده چندتایم‌فریمی کامل نیست.'], reason: 'داده معتبر کافی برای تصمیم‌گیری وجود ندارد.' };
+    }
+
+    var htfBull = htf.close > htf.ema50 && htf.ema20 > htf.ema50;
+    var htfBear = htf.close < htf.ema50 && htf.ema20 < htf.ema50;
+    if (htfBull) { score += 25; supporting.push('روند ۴ ساعته صعودی است (EMA20 بالای EMA50).'); }
+    else if (htfBear) { score -= 25; supporting.push('روند ۴ ساعته نزولی است (EMA20 زیر EMA50).'); }
+    else { conflicting.push('روند ۴ ساعته خنثی است.'); }
+
+    var mtfBull = mtf.close > mtf.ema50 && mtf.ema20 > mtf.ema50;
+    var mtfBear = mtf.close < mtf.ema50 && mtf.ema20 < mtf.ema50;
+    if (mtfBull) { score += 20; supporting.push('ساختار میان‌مدت ۱ ساعته صعودی است.'); }
+    else if (mtfBear) { score -= 20; supporting.push('ساختار میان‌مدت ۱ ساعته نزولی است.'); }
+    else { conflicting.push('روند ۱ ساعته جهت روشنی ندارد.'); }
+
+    if (ltf.close > ltf.ema20) { score += 10; supporting.push('قیمت بالای EMA20 در تایم ۱۵ دقیقه است.'); }
+    else { score -= 10; conflicting.push('قیمت زیر EMA20 در تایم ۱۵ دقیقه است.'); }
+
+    if (structure.bos) {
+      if (structure.bos.direction === 'bullish') { score += 12; supporting.push('BOS صعودی در ساختار ۱۵ دقیقه ثبت شده است.'); }
+      else { score -= 12; supporting.push('BOS نزولی در ساختار ۱۵ دقیقه ثبت شده است.'); }
+    }
+    if (structure.choch) {
+      if (structure.choch.direction === 'bullish') { score += 6; supporting.push('CHoCH صعودی نشانه تغییر رفتار خریداران است.'); }
+      else { score -= 6; supporting.push('CHoCH نزولی نشانه تغییر رفتار فروشندگان است.'); }
+    }
+    if (structure.sweep) {
+      if (structure.sweep.type === 'bullish') { score += 5; supporting.push('جاروی نقدینگی پایین و بازگشت قیمت دیده شد.'); }
+      else { score -= 5; supporting.push('جاروی نقدینگی بالا و بازگشت قیمت دیده شد.'); }
+    }
+    if (htfStructure && htfStructure.trend && htfStructure.trend !== 'neutral') {
+      if (htfStructure.trend === 'bullish') score += 5;
+      if (htfStructure.trend === 'bearish') score -= 5;
+    }
+
+    if (ltf.rsi14 >= 50 && ltf.rsi14 <= 68) { score += 8; supporting.push('RSI در محدوده سالم مومنتوم صعودی است.'); }
+    else if (ltf.rsi14 >= 32 && ltf.rsi14 <= 50) { score -= 8; supporting.push('RSI در محدوده سالم مومنتوم نزولی است.'); }
+    if (ltf.rsi14 > 74) { score -= 10; conflicting.push('RSI بالای ۷۴ است؛ ورود دیرهنگام ریسک دارد.'); }
+    if (ltf.rsi14 < 26) { score += 10; conflicting.push('RSI زیر ۲۶ است؛ فروش دیرهنگام ریسک دارد.'); }
+
+    var bullSetup = htfBull && mtfBull && ltf.close > ltf.ema20 && ltf.rsi14 >= 48 && ltf.rsi14 <= 72;
+    var bearSetup = htfBear && mtfBear && ltf.close < ltf.ema20 && ltf.rsi14 >= 28 && ltf.rsi14 <= 52;
+    var signal = 'WAIT';
+    var reason = '';
+
+    if (score >= 45 && bullSetup) {
+      signal = 'LONG';
+      reason = 'هم‌راستایی روند ۴ ساعته و ۱ ساعته، تأیید مومنتوم ۱۵ دقیقه و ساختار صعودی، شرایط یک ستاپ محافظه‌کارانه لانگ را فراهم کرده است.';
+    } else if (score <= -45 && bearSetup) {
+      signal = 'SHORT';
+      reason = 'هم‌راستایی روند نزولی در تایم‌فریم‌های بالاتر، تأیید مومنتوم و ساختار نزولی، شرایط یک ستاپ محافظه‌کارانه شورت را فراهم کرده است.';
+    } else {
+      reason = 'فیلترهای محافظه‌کارانه هم‌راستایی کافی را تأیید نکردند. تا روشن‌شدن جهت، تصمیم WAIT است.';
+      if (!htfBull && !htfBear) conflicting.push('۴ ساعت بدون روند تأییدشده است.');
+      if (!mtfBull && !mtfBear) conflicting.push('۱ ساعت بدون روند تأییدشده است.');
+      if (score > 0 && score < 45) conflicting.push('امتیاز مثبت هست اما به آستانه ورود نرسیده است.');
+      if (score < 0 && score > -45) conflicting.push('امتیاز منفی هست اما به آستانه ورود نرسیده است.');
+    }
+
+    return {
+      signal: signal,
+      score: Math.max(-100, Math.min(100, Math.round(score))),
+      supporting: supporting,
+      conflicting: conflicting,
+      reason: reason,
+      calibratedScore: signal === 'WAIT' ? null : Math.min(85, Math.max(50, Math.round(50 + Math.abs(score) * 0.35)))
+    };
+  }
+
+  global.AITPPhase3 = Object.freeze({
+    version: '3.4.0',
+    indicators: indicators,
+    volumeProfile: volumeProfile,
+    buildRiskPlan: buildRiskPlan,
+    evaluateSignal: evaluateSignal
+  });
+})(window);
