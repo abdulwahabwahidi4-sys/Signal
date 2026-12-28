@@ -175,3 +175,13 @@ footer { display: flex; justify-content: space-between; width: min(1180px, calc(
   .secondary-btn { flex: 1; }
   .scan-status { width: 100%; }
 }
+
+.risk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.risk-grid label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
+.risk-grid input { width: 100%; padding: 11px 10px; border: 1px solid var(--line); border-radius: 10px; background: #0b1728; color: var(--text); font: inherit; font-size: 14px; direction: ltr; text-align: left; }
+.road-item.partial .road-mark { background: var(--amber); }
+.road-item.partial { border-color: rgba(255,189,74,.2); }
+.road-item.dev { opacity: .65; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; color: var(--muted); margin-bottom: 10px; }
+.legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 5px; }
+@media (max-width: 640px) { .risk-grid { grid-template-columns: 1fr; } }

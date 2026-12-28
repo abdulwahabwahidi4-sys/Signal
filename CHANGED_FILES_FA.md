@@ -8,7 +8,7 @@
 | `phase2-structure.js` | ماژول مستقل | SMC، BOS، CHoCH، FVG، OB، EQH/EQL و Sweep بدون دست‌زدن به DOM |
 | `phase3-integrated.js` | ماژول مستقل | EMA، RSI، ATR، Volume Profile و برنامه ریسک |
 | `manifest.json` | جدید/به‌روزرسانی | پشتیبانی PWA |
-| `sw.js` | بازنویسی | کش نسخه‌دار 8.4.0 و پاک‌سازی نسخه‌های قدیمی |
+| `sw.js` | بازنویسی | کش نسخه‌دار 8.5.0 و پاک‌سازی نسخه‌های قدیمی |
 | `icon.svg` | جدید | آیکون برنامه |
 | `README_FA.md` | جدید | راهنمای آپلود در GitHub |
 | `DEPLOYMENT_REPORT_FA.md` | جدید | گزارش استقرار و تست |

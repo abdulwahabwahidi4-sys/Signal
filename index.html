@@ -61,7 +61,7 @@
         </div>
         <span id="allScanBadge" class="badge idle">آماده</span>
       </div>
-      <p class="all-market-desc">تمام نمادهای USDT با حجم معاملاتی معتبر بررسی می‌شوند. تحلیل هر نماد شامل تایم‌فریم‌های ۴ ساعت، ۱ ساعت و ۱۵ دقیقه است. برای جلوگیری از محدودیت بایننس، درخواست‌ها با صف کنترل‌شده ارسال می‌شوند.</p>
+      <p class="all-market-desc">تمام نمادهای USDT با حجم معاملاتی معتبر بررسی می‌شوند. این اسکن «سریع» است: هر نماد در ۴ ساعت، ۱ ساعت و ۱۵ دقیقه بررسی می‌شود، بدون فیلتر روزانه و Funding/OI. برای نتیجه کامل، روی «جزئیات» بزنید و دکمه اصلی را اجرا کنید. برای جلوگیری از محدودیت بایننس، درخواست‌ها با صف کنترل‌شده ارسال می‌شوند.</p>
       <div class="all-actions">
         <button id="scanAllBtn" class="secondary-btn" type="button">شروع تحلیل کل بازار</button>
         <button id="stopAllBtn" class="ghost-btn" type="button" disabled>توقف</button>
@@ -85,6 +85,22 @@
         </table>
       </div>
       <p class="fine-print">نتایج صرفاً قاعده‌محور هستند. سیگنال‌های WAIT نیز برای شفافیت نمایش داده می‌شوند و به معنی تأیید نشدن شرایط ورود است.</p>
+    </section>
+
+    <section class="card risk-card" aria-labelledby="riskTitle">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Risk Management</span>
+          <h3 id="riskTitle">تنظیمات ریسک (ذخیره در همین گوشی)</h3>
+        </div>
+        <span id="riskBadge" class="badge idle">فعال</span>
+      </div>
+      <div class="risk-grid">
+        <label>سرمایه (USDT)<input id="riskBalance" type="number" inputmode="decimal" min="1" step="any" value="1000"></label>
+        <label>ریسک هر معامله (%)<input id="riskPercent" type="number" inputmode="decimal" min="0.1" max="5" step="0.1" value="1"></label>
+        <label>سقف اهرم<input id="riskMaxLev" type="number" inputmode="numeric" min="1" max="20" step="1" value="5"></label>
+      </div>
+      <p class="hint">این مقادیر فقط برای محاسبه حجم پوزیشن و راهنمای اهرم استفاده می‌شوند. هیچ معامله‌ای ثبت نمی‌شود.</p>
     </section>
 
     <section class="card progress-card" aria-labelledby="progressTitle">
@@ -176,7 +192,7 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v8.5.0</span>
+    <span id="appVersion">v8.6.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>

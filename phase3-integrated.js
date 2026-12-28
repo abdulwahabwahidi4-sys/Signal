@@ -248,8 +248,73 @@
     };
   }
 
+
+  function median(arr) {
+    var a = arr.filter(finite).slice().sort(function (x, y) { return x - y; });
+    if (!a.length) return NaN;
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  function regime(candles, ind) {
+    if (!Array.isArray(candles) || candles.length < 80 || !ind || !finite(ind.atr14) || ind.atr14 <= 0) {
+      return { id: 'unknown', label: 'نامشخص', volRatio: NaN, spread: NaN };
+    }
+    var atrs = [];
+    for (var end = candles.length - 60; end <= candles.length; end++) {
+      var slice = candles.slice(0, end);
+      var v = atr(slice, 14);
+      if (finite(v)) atrs.push(v);
+    }
+    var med = median(atrs);
+    var volRatio = finite(med) && med > 0 ? ind.atr14 / med : NaN;
+    var spread = Math.abs(ind.ema20 - ind.ema50) / ind.atr14;
+    var id = 'range';
+    var label = 'رنج / بدون روند';
+    if (finite(volRatio) && volRatio > 1.8) { id = 'volatile'; label = 'پرنوسان'; }
+    else if (spread > 1 && ind.close > ind.ema50 && ind.ema20 > ind.ema50) { id = 'trend_up'; label = 'روند صعودی'; }
+    else if (spread > 1 && ind.close < ind.ema50 && ind.ema20 < ind.ema50) { id = 'trend_down'; label = 'روند نزولی'; }
+    return { id: id, label: label, volRatio: volRatio, spread: spread };
+  }
+
+  function positionSize(balance, riskPct, entry, stop, maxLev) {
+    var out = { ok: false, warnings: [] };
+    if (![balance, riskPct, entry, stop, maxLev].every(finite) || balance <= 0 || riskPct <= 0 || maxLev < 1) {
+      out.reason = 'تنظیمات ریسک نامعتبر است.';
+      return out;
+    }
+    var dist = Math.abs(entry - stop);
+    if (!(dist > 0)) { out.reason = 'فاصله حد ضرر نامعتبر است.'; return out; }
+    var riskAmount = balance * riskPct / 100;
+    var qty = riskAmount / dist;
+    var notional = qty * entry;
+    var capped = false;
+    if (notional > balance * maxLev) {
+      notional = balance * maxLev;
+      qty = notional / entry;
+      riskAmount = qty * dist;
+      capped = true;
+      out.warnings.push('حجم پوزیشن به سقف اهرم تنظیم‌شده محدود شد؛ ریسک واقعی کمتر از ریسک هدف است.');
+    }
+    var leverage = Math.max(1, Math.ceil(notional / balance));
+    var stopPct = dist / entry;
+    if (stopPct * leverage > 0.5) out.warnings.push('فاصله حد ضرر نسبت به اهرم زیاد است؛ خطر لیکوئید شدن پیش از حد ضرر وجود دارد.');
+    if (riskPct > 2) out.warnings.push('ریسک بیش از ۲٪ برای معامله‌گر محافظه‌کار توصیه نمی‌شود.');
+    out.ok = true;
+    out.qty = qty;
+    out.notional = notional;
+    out.riskAmount = riskAmount;
+    out.riskPctActual = riskAmount / balance * 100;
+    out.leverage = leverage;
+    out.capped = capped;
+    out.stopPct = stopPct * 100;
+    return out;
+  }
+
   global.AITPPhase3 = Object.freeze({
-    version: '3.4.0',
+    version: '3.5.0',
+    regime: regime,
+    positionSize: positionSize,
     indicators: indicators,
     volumeProfile: volumeProfile,
     buildRiskPlan: buildRiskPlan,

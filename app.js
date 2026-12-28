@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.4.0';
+  const VERSION = '8.5.0';
   const API_ROOT = 'https://fapi.binance.com';
   const TIMEOUT_MS = 10000;
   const state = {
@@ -11,6 +11,9 @@
     running: false,
     lastScan: [],
     analysis: null,
+    marketResults: [],
+    scanAllRunning: false,
+    allCancel: false,
     serviceWorkerRegistration: null
   };
 
@@ -182,9 +185,9 @@
     });
   }
 
-  async function fetchKlines(symbol, interval, limit) {
+  async function fetchKlines(symbol, interval, limit, retries) {
     const query = '?symbol=' + encodeURIComponent(symbol) + '&interval=' + encodeURIComponent(interval) + '&limit=' + (limit || 220);
-    const data = await apiFetch('/fapi/v1/klines' + query, { timeout: 12000, retries: 2 });
+    const data = await apiFetch('/fapi/v1/klines' + query, { timeout: 12000, retries: Number.isInteger(retries) ? retries : 2 });
     const candles = normalizeKlines(data);
     if (candles.length < 60) throw new Error('کندل معتبر کافی برای ' + interval + ' دریافت نشد.');
     return candles;
@@ -377,7 +380,10 @@
   }
 
   async function runAnalysis() {
-    if (state.running) return;
+    if (state.running || state.scanAllRunning) {
+      if (state.scanAllRunning) setText('runHint', 'ابتدا اسکن کل بازار را متوقف کنید یا پایان آن را صبر کنید.');
+      return;
+    }
     state.running = true;
     const button = $('analysisBtn');
     if (button) button.disabled = true;
@@ -460,6 +466,191 @@
     return select && select.value ? select.value : 'BTCUSDT';
   }
 
+  function delay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function fetchAllTickers() {
+    const tickers = await apiFetch('/fapi/v1/ticker/24hr', { timeout: 15000, retries: 2 });
+    if (!Array.isArray(tickers)) throw new Error('فهرست بازار بایننس معتبر نیست.');
+    return tickers.filter(function (item) {
+      const symbol = String(item.symbol || '');
+      return symbol.endsWith('USDT')
+        && Number(item.lastPrice) > 0
+        && Number(item.quoteVolume) >= 1000000;
+    }).map(function (item) {
+      return {
+        symbol: item.symbol,
+        price: Number(item.lastPrice),
+        change: Number(item.priceChangePercent),
+        volume: Number(item.quoteVolume)
+      };
+    }).filter(function (item) {
+      return Number.isFinite(item.price) && Number.isFinite(item.change) && Number.isFinite(item.volume);
+    }).sort(function (a, b) { return b.volume - a.volume; });
+  }
+
+  async function analyzeBulkSymbol(ticker) {
+    const data = {};
+    const intervals = [['4h', 200], ['1h', 200], ['15m', 200]];
+    for (let i = 0; i < intervals.length; i++) {
+      if (state.allCancel) throw new Error('اسکن توسط کاربر متوقف شد.');
+      data[intervals[i][0]] = await fetchKlines(ticker.symbol, intervals[i][0], intervals[i][1], 1);
+      await delay(110);
+    }
+    const result = buildAnalysis(ticker.symbol, data);
+    result.price = ticker.price;
+    result.change = ticker.change;
+    result.volume = ticker.volume;
+    return result;
+  }
+
+  function rankResults(rows) {
+    return rows.slice().sort(function (a, b) {
+      const aAction = a.signal === 'LONG' || a.signal === 'SHORT' ? 2 : 1;
+      const bAction = b.signal === 'LONG' || b.signal === 'SHORT' ? 2 : 1;
+      if (aAction !== bAction) return bAction - aAction;
+      const aStrength = Math.abs(Number(a.score) || 0);
+      const bStrength = Math.abs(Number(b.score) || 0);
+      if (aStrength !== bStrength) return bStrength - aStrength;
+      return String(a.symbol).localeCompare(String(b.symbol));
+    });
+  }
+
+  function renderMarketResults() {
+    const card = $('marketResultsCard');
+    if (card) card.classList.remove('hidden');
+    const body = $('marketResultsBody');
+    if (!body) return;
+    const rows = rankResults(state.marketResults);
+    const actionable = rows.filter(function (r) { return r.signal === 'LONG' || r.signal === 'SHORT'; }).length;
+    setText('marketResultsMeta', rows.length + ' نماد · ' + actionable + ' فرصت تأییدشده');
+    const meta = $('marketResultsMeta');
+    if (meta) meta.className = 'badge ' + (actionable ? 'done' : 'idle');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="9" class="empty-cell">نتیجه‌ای برای نمایش وجود ندارد.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (r) {
+      const sig = (r.signal || 'WAIT').toLowerCase();
+      const plan = r.plan && r.plan.ok ? r.plan : null;
+      const changeClass = Number(r.change) >= 0 ? 'positive' : 'negative';
+      return '<tr>' +
+        '<td><b>' + r.symbol + '</b></td>' +
+        '<td><span class="sig-pill ' + sig + '">' + (r.signal || 'WAIT') + '</span></td>' +
+        '<td class="row-score">' + (Number(r.score) > 0 ? '+' : '') + (r.score || 0) + '</td>' +
+        '<td>' + fmtPrice(r.currentPrice || r.price) + '</td>' +
+        '<td class="' + changeClass + '">' + fmtPct(r.change) + '</td>' +
+        '<td>' + (plan ? fmtPrice(plan.entry) : '—') + '</td>' +
+        '<td>' + (plan ? fmtPrice(plan.stop) : '—') + '</td>' +
+        '<td>' + (plan ? fmtPrice(plan.tp1) : '—') + '</td>' +
+        '<td><button class="mini-btn" type="button" data-open-symbol="' + r.symbol + '">جزئیات</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function selectSymbol(symbol) {
+    const select = $('symbolSelect');
+    if (!select || !symbol) return;
+    let option = Array.from(select.options).find(function (o) { return o.value === symbol; });
+    if (!option) {
+      option = document.createElement('option');
+      option.value = symbol;
+      option.textContent = symbol;
+      select.appendChild(option);
+    }
+    select.value = symbol;
+  }
+
+  async function scanAllMarkets() {
+    if (state.scanAllRunning || state.running) return;
+    state.scanAllRunning = true;
+    state.allCancel = false;
+    state.marketResults = [];
+    const startBtn = $('scanAllBtn');
+    const stopBtn = $('stopAllBtn');
+    const badge = $('allScanBadge');
+    const bar = $('allProgressBar');
+    if (startBtn) startBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+    if (badge) { badge.className = 'badge running'; badge.textContent = 'در حال آماده‌سازی'; }
+    if (bar) bar.style.width = '0%';
+    setText('allScanStatus', 'در حال دریافت فهرست کامل بازار…');
+    show('marketResultsCard', true);
+    setHTML('marketResultsBody', '<tr><td colspan="9" class="empty-cell">فهرست بازار در حال دریافت است…</td></tr>');
+
+    try {
+      const connected = await checkConnection(false);
+      if (!connected) throw new Error('اتصال به بایننس برقرار نیست.');
+      const tickers = await fetchAllTickers();
+      if (!tickers.length) throw new Error('نماد واجدشرطی پیدا نشد.');
+      const total = tickers.length;
+      let completed = 0;
+      let failed = 0;
+      let lastRender = 0;
+      setText('allScanStatus', '۰ از ' + total + ' نماد بررسی شد.');
+
+      let cursor = 0;
+      const concurrency = 3;
+      async function worker() {
+        while (!state.allCancel) {
+          const index = cursor++;
+          if (index >= total) return;
+          const ticker = tickers[index];
+          try {
+            const result = await analyzeBulkSymbol(ticker);
+            if (!state.allCancel) state.marketResults.push(result);
+          } catch (error) {
+            failed++;
+            if (!state.allCancel) {
+              state.marketResults.push({
+                symbol: ticker.symbol, signal: 'WAIT', score: 0,
+                currentPrice: ticker.price, price: ticker.price,
+                change: ticker.change, volume: ticker.volume,
+                plan: { ok: false }, summary: error.message,
+                supporting: [], conflicting: [error.message],
+                invalidation: ['تا دریافت داده معتبر ورودی مجاز نیست.'],
+                explanation: 'داده این نماد کامل نشد؛ برای شفافیت WAIT ثبت شد.'
+              });
+            }
+          } finally {
+            completed++;
+            const pct = Math.round((completed / total) * 100);
+            if (bar) bar.style.width = pct + '%';
+            if (badge) badge.textContent = pct + '%';
+            setText('allScanStatus', completed + ' از ' + total + ' نماد بررسی شد · ' + state.marketResults.length + ' نتیجه · ' + failed + ' خطا');
+            const now = Date.now();
+            if (now - lastRender > 450 || completed === total) {
+              lastRender = now;
+              renderMarketResults();
+            }
+            await delay(90);
+          }
+        }
+      }
+
+      await Promise.all(Array.from({ length: Math.min(concurrency, total) }, worker));
+      renderMarketResults();
+      if (state.allCancel) {
+        if (badge) { badge.className = 'badge idle'; badge.textContent = 'متوقف شد'; }
+        setText('allScanStatus', 'اسکن متوقف شد. ' + state.marketResults.length + ' نماد بررسی شده است.');
+      } else {
+        const actionable = state.marketResults.filter(function (r) { return r.signal === 'LONG' || r.signal === 'SHORT'; }).length;
+        if (badge) { badge.className = 'badge done'; badge.textContent = 'تکمیل شد'; }
+        if (bar) bar.style.width = '100%';
+        setText('allScanStatus', 'همه ' + total + ' نماد بررسی شد. ' + actionable + ' فرصت تأییدشده پیدا شد.');
+      }
+    } catch (error) {
+      if (badge) { badge.className = 'badge error'; badge.textContent = 'خطا'; }
+      setText('allScanStatus', 'اسکن کل بازار ناموفق بود: ' + error.message);
+      setHTML('marketResultsBody', '<tr><td colspan="9" class="empty-cell">' + error.message + '</td></tr>');
+    } finally {
+      state.scanAllRunning = false;
+      if (startBtn) startBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+    }
+  }
+
   const roadmapFeatures = [
     ['اتصال Binance Futures', true], ['اسکنر ۲۴ ساعته', true], ['چند تایم‌فریمی', true],
     ['EMA 20/50/200', true], ['RSI 14', true], ['ATR 14', true], ['ساختار SMC', true],
@@ -526,6 +717,23 @@
     if (select) select.addEventListener('change', function () {
       setText('runHint', 'نماد انتخاب شد. برای تحلیل دکمه اصلی را بزنید.');
     });
+    const scanAll = $('scanAllBtn');
+    if (scanAll) scanAll.addEventListener('click', scanAllMarkets);
+    const stopAll = $('stopAllBtn');
+    if (stopAll) stopAll.addEventListener('click', function () {
+      state.allCancel = true;
+      setText('allScanStatus', 'در حال توقف پس از تکمیل درخواست‌های جاری…');
+      stopAll.disabled = true;
+    });
+    const resultsBody = $('marketResultsBody');
+    if (resultsBody) resultsBody.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-open-symbol]');
+      if (!button) return;
+      const symbol = button.getAttribute('data-open-symbol');
+      selectSymbol(symbol);
+      setText('runHint', 'نماد ' + symbol + ' انتخاب شد. برای تحلیل کامل دکمه اصلی را بزنید.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     document.querySelectorAll('[data-symbol]').forEach(function (el) {
       el.addEventListener('click', runAnalysis);
     });
@@ -547,6 +755,7 @@
   window.AITradingPro = Object.freeze({
     version: VERSION,
     runAnalysis: runAnalysis,
+    scanAllMarkets: scanAllMarkets,
     checkConnection: checkConnection,
     getState: function () { return JSON.parse(JSON.stringify({ version: state.connection, running: state.running })); }
   });
