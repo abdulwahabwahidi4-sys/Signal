@@ -95,8 +95,12 @@
     var highs = st.ok ? st.swings.highs.map(function (x) { return x.price; }).filter(function (p) { return p > price; }).sort(function (a, b) { return a - b; }) : [];
     var lows = st.ok ? st.swings.lows.map(function (x) { return x.price; }).filter(function (p) { return p < price; }).sort(function (a, b) { return b - a; }) : [];
     function mk(list, sign) {
-      var out = list.slice(0, 2).map(function (p) { return { price: p, source: 'swing' }; });
+      var out = [];
+      list.forEach(function (p) {
+        if (out.length < 2 && (!out.length || Math.abs(p - out[out.length - 1].price) >= 0.3 * atr)) out.push({ price: p, source: 'swing' });
+      });
       for (var k = out.length; k < 2; k++) out.push({ price: price + sign * atr * (k === 0 ? 1.5 : 3), source: 'ATR' });
+      out.sort(function (a, b) { return Math.abs(a.price - price) - Math.abs(b.price - price); });
       return out.map(function (o) { o.distAtr = Math.abs(o.price - price) / atr; o.distPct = Math.abs(o.price / price - 1) * 100; return o; });
     }
     return { up: mk(highs, 1), down: mk(lows, -1) };

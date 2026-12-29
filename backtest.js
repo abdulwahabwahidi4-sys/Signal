@@ -189,8 +189,8 @@
     };
   }
 
-  async function fetchRange(symbol, interval, count, hooks) {
-    var core = global.AITradingPro, all = [], endTime = null;
+  async function fetchRange(symbol, interval, count, hooks, endTimeStart) {
+    var core = global.AITradingPro, all = [], endTime = endTimeStart || null;
     while (all.length < count) {
       if (hooks && hooks.cancelled && hooks.cancelled()) throw new Error('cancelled');
       var limit = Math.min(1500, count - all.length);
@@ -219,16 +219,18 @@
     var opts = { takerFee: params.takerFee, makerFee: params.makerFee, slippage: params.slippage };
     Object.keys(opts).forEach(function (k) { if (!(opts[k] >= 0)) delete opts[k]; });
     var symbols = params.symbols, per = {}, all = [], notes = [];
+    var off = Math.max(0, Math.min(365, Number(params.endOffsetDays) || 0));
+    var endMs = Date.now() - Math.round(off * 864e5);
     var variantTrades = {};
     VARIANTS.forEach(function (v) { variantTrades[v.id] = []; });
     for (var s = 0; s < symbols.length; s++) {
       var sym = symbols[s];
       if (hooks.onStatus) hooks.onStatus('(' + (s + 1) + '/' + symbols.length + ') دریافت داده تاریخی ' + sym);
       var data = {};
-      data.d1 = await fetchRange(sym, '1d', days + 80, hooks);
-      data.h4 = await fetchRange(sym, '4h', days * 6 + 200, hooks);
-      data.h1 = await fetchRange(sym, '1h', days * 24 + 260, hooks);
-      data.m15 = await fetchRange(sym, '15m', days * 96 + 120, hooks);
+      data.d1 = await fetchRange(sym, '1d', days + 80, hooks, endMs);
+      data.h4 = await fetchRange(sym, '4h', days * 6 + 200, hooks, endMs);
+      data.h1 = await fetchRange(sym, '1h', days * 24 + 260, hooks, endMs);
+      data.m15 = await fetchRange(sym, '15m', days * 96 + 120, hooks, endMs);
       var fundingIncluded = true;
       try { data.funding = await fetchFunding(sym, data.m15[0].time); } catch (e) { data.funding = []; fundingIncluded = false; notes.push('هزینه Funding برای ' + sym + ' محاسبه نشد.'); }
       if (hooks.onStatus) hooks.onStatus('(' + (s + 1) + '/' + symbols.length + ') شبیه‌سازی ' + sym);
