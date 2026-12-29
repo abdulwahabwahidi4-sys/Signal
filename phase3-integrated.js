@@ -106,8 +106,18 @@
       else { selected.add(left); covered += Math.max(lv, 0); left--; }
     }
     var indexes = Array.from(selected);
+    var avg = total / binCount, hvn = [], lvn = [];
+    for (var b = 0; b < binCount; b++) {
+      var prev = b > 0 ? bins[b - 1] : -1, next = b < binCount - 1 ? bins[b + 1] : -1;
+      var center = min + (b + 0.5) * step;
+      if (bins[b] >= prev && bins[b] >= next && bins[b] > avg * 1.3) hvn.push({ price: center, volume: bins[b] });
+      if (b > 0 && b < binCount - 1 && bins[b] <= prev && bins[b] <= next && bins[b] < avg * 0.6) lvn.push({ price: center, volume: bins[b] });
+    }
+    hvn.sort(function (x, y) { return y.volume - x.volume; });
+    lvn.sort(function (x, y) { return x.volume - y.volume; });
     return {
       ok: true,
+      hvn: hvn.slice(0, 3), lvn: lvn.slice(0, 3),
       poc: min + (pocIndex + 0.5) * step,
       vah: min + (Math.max.apply(null, indexes) + 1) * step,
       val: min + Math.min.apply(null, indexes) * step,
@@ -263,6 +273,55 @@
   }
 
 
+
+  function orderFlow(candles) {
+    if (!Array.isArray(candles) || candles.length < 60) return { ok: false, reason: 'کندل کافی برای Delta/CVD نیست.' };
+    var last = candles.slice(-100);
+    var deltas = last.map(function (c) { return finite(c.takerBuy) && finite(c.volume) && c.volume >= 0 ? 2 * c.takerBuy - c.volume : NaN; });
+    if (deltas.some(function (d) { return !finite(d); })) return { ok: false, reason: 'حجم taker در داده کندل موجود نیست.' };
+    var cum = 0;
+    var cvd = deltas.map(function (d) { cum += d; return cum; });
+    var n = last.length;
+    var sumD = 0, sumV = 0;
+    for (var i = n - 20; i < n; i++) { sumD += deltas[i]; sumV += last[i].volume; }
+    var deltaPct = sumV > 0 ? sumD / sumV : 0;
+    var cvdTrend = cvd[n - 1] > cvd[n - 21] ? 'rising' : cvd[n - 1] < cvd[n - 21] ? 'falling' : 'flat';
+    function maxOf(a, from, to) { var m = -Infinity; for (var k = from; k < to; k++) if (a[k] > m) m = a[k]; return m; }
+    function minOf(a, from, to) { var m = Infinity; for (var k = from; k < to; k++) if (a[k] < m) m = a[k]; return m; }
+    var highs = last.map(function (c) { return c.high; });
+    var lows = last.map(function (c) { return c.low; });
+    var divergence = null;
+    if (maxOf(highs, n - 30, n) > maxOf(highs, n - 60, n - 30) && maxOf(cvd, n - 30, n) < maxOf(cvd, n - 60, n - 30)) divergence = { type: 'bearish', note: 'قیمت سقف بالاتر ساخته ولی CVD سقف بالاتر نساخته است.' };
+    else if (minOf(lows, n - 30, n) < minOf(lows, n - 60, n - 30) && minOf(cvd, n - 30, n) > minOf(cvd, n - 60, n - 30)) divergence = { type: 'bullish', note: 'قیمت کف پایین‌تر ساخته ولی CVD کف پایین‌تر نساخته است.' };
+    var avgVol = 0, avgRange = 0;
+    for (var j = n - 30; j < n - 5; j++) { avgVol += last[j].volume; avgRange += last[j].high - last[j].low; }
+    avgVol /= 25; avgRange /= 25;
+    var absorption = null;
+    for (var q = n - 5; q < n; q++) {
+      var c = last[q];
+      var range = c.high - c.low;
+      if (avgVol > 0 && c.volume > 2 * avgVol && range < 0.7 * avgRange && Math.abs(deltas[q]) / c.volume > 0.25) {
+        if (deltas[q] < 0 && c.close >= c.open) absorption = { type: 'bullish', index: q, note: 'فروش تهاجمی با حجم بالا بدون پایین‌رفتن قیمت.' };
+        else if (deltas[q] > 0 && c.close <= c.open) absorption = { type: 'bearish', index: q, note: 'خرید تهاجمی با حجم بالا بدون بالارفتن قیمت.' };
+      }
+    }
+    var aggressive = deltaPct > 0.1 ? 'buyers' : deltaPct < -0.1 ? 'sellers' : 'balanced';
+    return { ok: true, delta20: sumD, deltaPct20: deltaPct, cvdTrend: cvdTrend, divergence: divergence, absorption: absorption, aggressive: aggressive,
+      buyVolume20: (sumV + sumD) / 2, sellVolume20: (sumV - sumD) / 2 };
+  }
+
+  function premiumDiscount(structure, price) {
+    if (!structure || !structure.ok || !structure.swings || !structure.swings.highs.length || !structure.swings.lows.length || !finite(price)) {
+      return { ok: false, reason: 'سقف/کف نوسانی کافی نیست.' };
+    }
+    var hi = Math.max.apply(null, structure.swings.highs.map(function (x) { return x.price; }));
+    var lo = Math.min.apply(null, structure.swings.lows.map(function (x) { return x.price; }));
+    if (!(hi > lo)) return { ok: false, reason: 'دامنه نوسان نامعتبر است.' };
+    var eq = (hi + lo) / 2;
+    var pos = (price - lo) / (hi - lo) * 100;
+    return { ok: true, high: hi, low: lo, equilibrium: eq, positionPct: pos, zone: price > eq ? 'premium' : price < eq ? 'discount' : 'equilibrium' };
+  }
+
   function median(arr) {
     var a = arr.filter(finite).slice().sort(function (x, y) { return x - y; });
     if (!a.length) return NaN;
@@ -326,8 +385,10 @@
   }
 
   global.AITPPhase3 = Object.freeze({
-    version: '3.5.0',
+    version: '3.6.0',
     regime: regime,
+    orderFlow: orderFlow,
+    premiumDiscount: premiumDiscount,
     positionSize: positionSize,
     indicators: indicators,
     volumeProfile: volumeProfile,
