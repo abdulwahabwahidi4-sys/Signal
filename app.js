@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.0';
+  const VERSION = '9.0.0';
   const API_ROOT = 'https://fapi.binance.com';
   const TIMEOUT_MS = 10000;
   const state = {

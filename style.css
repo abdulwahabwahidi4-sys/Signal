@@ -211,3 +211,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 @media (max-width: 640px) { .src-list li { grid-template-columns: auto 1fr; } .src-text { grid-column: 2; text-align: right; } }
 
 @media (min-width: 641px) { #backtestCard .risk-grid { grid-template-columns: repeat(5, 1fr); } }
+
+.pd-detail { font-size: 11px; color: #b9cce1; }
+.pd-detail p { margin: 4px 0 8px; }
+.pd-detail ul { margin: 0 0 8px; padding-right: 18px; }
+.pd-detail-row td { background: rgba(255,255,255,.02); }
+.pd-row .sig-pill { min-width: 44px; }

@@ -192,6 +192,31 @@
       </div>
     </section>
 
+    <section class="card" id="pumpDumpCard">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Pump / Dump Scanner</span>
+          <h3>اسکنر پامپ و دامپ</h3>
+        </div>
+        <span id="pdMeta" class="badge idle">اجرا نشده</span>
+      </div>
+      <p class="all-market-desc">نمادهای USDT فیوچرز با حجم کافی بررسی می‌شوند و فقط وقتی کاندید می‌شوند که حجم غیرعادی و حرکت قیمتی هم‌زمان دیده شود. امتیاز، قاعده‌محور است و احتمال نیست. این بخش سیگنال ورود نمی‌دهد؛ برای ورود، تحلیل کامل همان نماد را اجرا کنید.</p>
+      <div class="risk-grid">
+        <label>حداقل حجم ۲۴ ساعته<select id="pdMinVol"><option value="1000000">۱ میلیون دلار</option><option value="3000000" selected>۳ میلیون دلار</option><option value="20000000">۲۰ میلیون دلار</option></select></label>
+      </div>
+      <div class="all-actions" style="margin-top:12px">
+        <button id="pdScanBtn" class="secondary-btn" type="button">اسکن پامپ و دامپ</button>
+        <button id="pdStopBtn" class="ghost-btn" type="button" disabled>توقف</button>
+        <span id="pdStatus" class="scan-status">آماده.</span>
+      </div>
+      <div class="progress-track all-progress"><div id="pdBar" class="progress-bar"></div></div>
+      <div id="pdResultsCard" class="hidden" style="margin-top:14px">
+        <div class="table-wrap"><table class="market-table"><thead><tr><th>نماد</th><th>نوع</th><th>امتیاز</th><th>حجم ۱۵م</th><th>تغییر ۱ساعت</th><th>تغییر ۲۴س</th><th>OI (۳ساعت)</th><th>Funding</th><th></th></tr></thead><tbody id="pdBody"></tbody></table></div>
+        <p id="pdNotes" class="fine-print"></p>
+        <p class="fine-print">این فهرست «فعالیت غیرعادی» را نشان می‌دهد، نه پیش‌بینی. هیچ درصد سود یا احتمال موفقیتی تضمین نمی‌شود و اعتبار آماری آن هنوز بک‌تست نشده است.</p>
+      </div>
+    </section>
+
     <section class="card" id="backtestCard">
       <div class="section-head">
         <div>
@@ -238,12 +263,13 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v8.9.0</span>
+    <span id="appVersion">v9.0.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>
   <script defer src="./phase3-integrated.js"></script>
   <script defer src="./backtest.js"></script>
+  <script defer src="./pumpdump.js"></script>
   <script defer src="./app.js"></script>
 </body>
 </html>
