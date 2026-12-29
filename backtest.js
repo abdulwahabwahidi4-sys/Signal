@@ -221,6 +221,7 @@
     var symbols = params.symbols, per = {}, all = [], notes = [];
     var off = Math.max(0, Math.min(365, Number(params.endOffsetDays) || 0));
     var endMs = Date.now() - Math.round(off * 864e5);
+    var windowFrom = null, windowTo = null;
     var variantTrades = {};
     VARIANTS.forEach(function (v) { variantTrades[v.id] = []; });
     for (var s = 0; s < symbols.length; s++) {
@@ -257,6 +258,7 @@
       sim.metrics = metrics(sim.trades);
       sim.fundingIncluded = fundingIncluded;
       sim.candles = { m15: data.m15.length, h1: data.h1.length, h4: data.h4.length, d1: data.d1.length };
+      if (s === 0) { windowFrom = data.m15[0].time; windowTo = data.m15[data.m15.length - 1].closeTime; }
       per[sym] = sim;
       all = all.concat(sim.trades);
     }
@@ -272,14 +274,40 @@
     }
     var cfg = Object.assign({}, DEFAULTS, opts);
     return {
+      window: { from: windowFrom, to: windowTo, offsetDays: off },
       config: { days: days, takerFee: cfg.takerFee, makerFee: cfg.makerFee, slippage: cfg.slippage, maxBars: cfg.maxBars, step: cfg.step, symbols: symbols },
       overall: metrics(all), inSample: metrics(sp.inSample), outOfSample: metrics(sp.outOfSample),
       folds: sp.folds.map(metrics), variants: variants, perSymbol: per, trades: all, notes: notes, finishedAt: Date.now()
     };
   }
 
+
+  /* ---------- best bullish window finder ---------- */
+  async function findBullishWindow(days, hooks) {
+    hooks = hooks || {};
+    var core = global.AITradingPro;
+    if (!core) throw new Error('موتور اصلی بارگذاری نشده است.');
+    var rows = await core.apiFetch('/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=400', { timeout: 15000, retries: 2 });
+    var candles = core.parseKlines(rows);
+    var need = days + 1;
+    if (candles.length < need + 5) throw new Error('داده روزانه کافی دریافت نشد.');
+    var best = null, minEnd = Date.now() - 365 * 864e5;
+    for (var e = need; e <= candles.length - 3; e++) {
+      if (hooks.cancelled && hooks.cancelled()) throw new Error('cancelled');
+      if (candles[e].closeTime < minEnd) continue;
+      var a = candles[e - need].close, z = candles[e].close;
+      if (!(a > 0)) continue;
+      var chg = (z / a - 1) * 100;
+      if (!best || chg > best.changePct) best = { changePct: chg, from: candles[e - need].closeTime, to: candles[e].closeTime, endMs: candles[e].closeTime };
+    }
+    if (!best) throw new Error('دوره‌ای پیدا نشد.');
+    var off = Math.max(0, Math.round((Date.now() - best.endMs) / 864e5));
+    return { offsetDays: off, changePct: best.changePct, from: best.from, to: best.to };
+  }
+
   /* ---------- UI ---------- */
   function $(id) { return document.getElementById(id); }
+  function fmtDate(ms) { var d = new Date(ms); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
   function pct(x) { return Number.isFinite(x) ? (x * 100).toFixed(1) + '٪' : '—'; }
   function num(x, d) { return Number.isFinite(x) ? x.toFixed(d === undefined ? 2 : d) : '—'; }
   function metricRow(label, m) {
@@ -315,7 +343,8 @@
     var errs = Object.keys(r.perSymbol).reduce(function (a, s) { return a + r.perSymbol[s].errors; }, 0);
     if (errs) warn.push(errs + ' تحلیل در شبیه‌سازی با خطا روبه‌رو شد و رد شد.');
     warn = warn.concat(r.notes || []);
-    box.innerHTML = '<div class="error-panel" style="margin-bottom:10px">این نتیجه فقط شبیه‌سازی گذشته است و عملکرد آینده یا زنده را نشان نمی‌دهد. ورود در باز شدن کندل بعدی، حد ضرر قبل از هدف در کندل مشترک، کارمزد taker ' + (r.config.takerFee * 100).toFixed(3) + '٪ ، maker ' + (r.config.makerFee * 100).toFixed(3) + '٪ ، slippage ' + (r.config.slippage * 100).toFixed(3) + '٪ و هزینه Funding لحاظ شده است. قواعد بهینه‌سازی نشده‌اند.</div>' +
+    var win = r.window && r.window.from ? ('<div class="bt-window">بازه واقعی داده: <b>' + fmtDate(r.window.from) + '</b> تا <b>' + fmtDate(r.window.to) + '</b>' + (r.window.offsetDays ? ' — پایان بازه ' + r.window.offsetDays + ' روز پیش از امروز' : ' — تا امروز') + '</div>') : '';
+    box.innerHTML = win + '<div class="error-panel" style="margin-bottom:10px">این نتیجه فقط شبیه‌سازی گذشته است و عملکرد آینده یا زنده را نشان نمی‌دهد. ورود در باز شدن کندل بعدی، حد ضرر قبل از هدف در کندل مشترک، کارمزد taker ' + (r.config.takerFee * 100).toFixed(3) + '٪ ، maker ' + (r.config.makerFee * 100).toFixed(3) + '٪ ، slippage ' + (r.config.slippage * 100).toFixed(3) + '٪ و هزینه Funding لحاظ شده است. قواعد بهینه‌سازی نشده‌اند.</div>' +
       (warn.length ? '<ul class="bt-warn">' + warn.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
       '<div class="table-wrap"><table>' + HEAD + '<tbody>' + metricRow('کل', r.overall) + metricRow('درون‌نمونه (۶۰٪ اول)', r.inSample) + metricRow('برون‌نمونه (۴۰٪ آخر)', r.outOfSample) +
       r.folds.map(function (f, i) { return metricRow('بخش ' + (i + 1) + ' از ۳', f); }).join('') + '</tbody></table></div>' +
@@ -352,7 +381,7 @@
         .sort(function (a, b) { return Number(b.quoteVolume) - Number(a.quoteVolume); }).slice(0, count).map(function (x) { return x.symbol; });
       if (!syms.length) throw new Error('نماد واجد شرایط پیدا نشد.');
       var res = await run({
-        symbols: syms, days: Number($('btDays').value) || 30,
+        symbols: syms, days: Number($('btDays').value) || 30, endOffsetDays: Number(($('btEnd') || {}).value) || 0,
         takerFee: Number($('btFee').value) / 100, slippage: Number($('btSlip').value) / 100, makerFee: 0.0002,
         compare: ($('btCompare') || { value: '0' }).value === '1'
       }, {
@@ -375,6 +404,17 @@
   function bind() {
     var run_ = $('btRunBtn'); if (run_) run_.addEventListener('click', onRun);
     var stop = $('btStopBtn'); if (stop) stop.addEventListener('click', function () { uiState.cancel = true; stop.disabled = true; });
+    var bull = $('btBullBtn'); if (bull) bull.addEventListener('click', async function () {
+      var st = $('btStatus'), inp = $('btEnd'); bull.disabled = true;
+      try {
+        if (st) st.textContent = 'در حال جست‌وجوی صعودی‌ترین دوره ۴۵ روزه…';
+        var w = await findBullishWindow(45, {});
+        if (inp) inp.value = String(w.offsetDays);
+        if (st) st.textContent = 'صعودی‌ترین دوره ۴۵ روزه: ' + fmtDate(w.from) + ' تا ' + fmtDate(w.to) + ' با رشد ' + w.changePct.toFixed(1) + '٪ بیت‌کوین. «پایان بازه» روی ' + w.offsetDays + ' روز پیش تنظیم شد.';
+      } catch (e) {
+        if (st) st.textContent = 'جست‌وجو ناموفق بود: ' + (e && e.message ? e.message : 'خطای نامشخص');
+      } finally { bull.disabled = false; }
+    });
     var csv = $('btCsvBtn'); if (csv) csv.addEventListener('click', function () {
       if (!uiState.last) return;
       var blob = new Blob([toCsv(uiState.last)], { type: 'text/csv' });
@@ -385,5 +425,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
   }
 
-  global.AITPBacktest = Object.freeze({ version: '1.1.0', applyFilter: applyFilter, verdict: verdict, VARIANTS: VARIANTS, simulate: simulate, metrics: metrics, splitTrades: splitTrades, run: run, fetchRange: fetchRange, DEFAULTS: DEFAULTS });
+  global.AITPBacktest = Object.freeze({ version: '1.1.0', applyFilter: applyFilter, verdict: verdict, VARIANTS: VARIANTS, simulate: simulate, metrics: metrics, splitTrades: splitTrades, run: run, fetchRange: fetchRange, findBullishWindow: findBullishWindow, DEFAULTS: DEFAULTS });
 })(typeof window !== 'undefined' ? window : globalThis);

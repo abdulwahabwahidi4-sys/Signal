@@ -152,6 +152,7 @@
         <span id="signalBadge" class="signal-badge wait">WAIT</span>
       </div>
       <div id="decisionSummary" class="decision-summary"></div>
+      <p class="fine-print">قیمت لحظه‌ای از ticker بایننس می‌آید؛ اندیکاتورها و ورود/حد ضرر روی کندل‌های بسته ۱۵ دقیقه‌ای محاسبه می‌شوند. پس اختلاف چند دهم درصدی بین این دو طبیعی است و خطا نیست. جدول اسکن بازار هم قیمت لحظه‌ای نشان می‌دهد.</p>
       <div id="tradeGrid" class="trade-grid"></div>
       <div class="two-col">
         <div class="evidence-box">
@@ -231,11 +232,13 @@
         <label>بازه (روز)<select id="btDays"><option value="14">14</option><option value="30" selected>30</option><option value="45">45</option></select></label>
         <label>کارمزد taker (%)<input id="btFee" type="number" inputmode="decimal" step="0.001" min="0" value="0.05"></label>
         <label>Slippage (%)<input id="btSlip" type="number" inputmode="decimal" step="0.001" min="0" value="0.02"></label>
+        <label>پایان بازه (روز قبل از امروز)<input id="btEnd" type="number" inputmode="numeric" step="1" min="0" max="365" value="0"></label>
         <label>مقایسه فیلترهای نمایشی<select id="btCompare"><option value="1">بله</option><option value="0">خیر</option></select></label>
       </div>
       <div class="all-actions" style="margin-top:12px">
         <button id="btRunBtn" class="secondary-btn" type="button">اجرای بک‌تست</button>
         <button id="btStopBtn" class="ghost-btn" type="button" disabled>توقف</button>
+        <button id="btBullBtn" class="ghost-btn" type="button">پیدا کردن دوره صعودی</button>
         <button id="btCsvBtn" class="ghost-btn" type="button" disabled>دانلود CSV</button>
         <span id="btStatus" class="scan-status">آماده.</span>
       </div>
@@ -263,7 +266,7 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v9.0.0</span>
+    <span id="appVersion">v9.2.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>

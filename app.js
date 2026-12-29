@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.0.0';
+  const VERSION = '9.3.0';
   const API_ROOT = 'https://fapi.binance.com';
   const TIMEOUT_MS = 10000;
   const state = {
@@ -402,7 +402,8 @@
     const pos = result.position;
     const dv = result.derivatives;
     const metrics = [
-      ['قیمت فعلی', fmtPrice(result.currentPrice)],
+      ['قیمت لحظه‌ای (ticker)', result.livePrice ? fmtPrice(result.livePrice) : 'دریافت نشد'],
+      ['مبنای تحلیل: بسته شدن کندل ۱۵م', fmtPrice(result.currentPrice) + (result.candleCloseTime ? ' (' + Math.max(0, Math.round((Date.now() - result.candleCloseTime) / 60000)) + ' دقیقه قبل)' : '')],
       ['جهت بازار (۴H)', result.marketDirection || '—'],
       ['رژیم بازار', result.regime ? result.regime.label : '—'],
       ['ورود پیشنهادی', plan && plan.ok ? fmtPrice(plan.entry) : '—'],
@@ -464,6 +465,40 @@
       profile: null,
       structureLabel: 'نامشخص'
     });
+  }
+
+
+  function dataSanity(ltf, extras) {
+    extras = extras || {};
+    const issues = [];
+    let level = 'ok';
+    const bump = function (l) { if (l === 'bad' || level === 'ok') level = l; };
+    if (!Array.isArray(ltf) || ltf.length < 30) return { level: 'bad', issues: ['کندل کافی برای بررسی وجود ندارد.'], stamps: {} };
+    const last = ltf[ltf.length - 1];
+    const ageMin = Math.max(0, (Date.now() - last.closeTime) / 60000);
+    if (ageMin > 120) { issues.push('داده کهنه است: آخرین کندل ' + Math.round(ageMin) + ' دقیقه پیش بسته شده.'); bump('bad'); }
+    else if (ageMin > 45) { issues.push('تازگی داده کم است: آخرین کندل ' + Math.round(ageMin) + ' دقیقه پیش.'); bump('warn'); }
+    let gaps = 0, maxGap = 0;
+    for (let i = 1; i < ltf.length; i++) {
+      const d = (ltf[i].time - ltf[i - 1].time) / 900000;
+      if (d > 1.5) { gaps++; if (d > maxGap) maxGap = d; }
+    }
+    if (gaps) { issues.push(gaps + ' شکاف زمانی در کندل‌ها' + (maxGap >= 3 ? ' (بزرگ‌ترین ' + Math.round(maxGap) + ' کندل)' : '') + '؛ ممکن است کندل جا افتاده باشد.'); bump(maxGap >= 6 ? 'bad' : 'warn'); }
+    const zeroVol = ltf.slice(-48).filter(function (c) { return !(c.volume > 0); }).length;
+    if (zeroVol) { issues.push(zeroVol + ' کندل از ۴۸ کندل آخر حجم صفر دارد.'); bump('warn'); }
+    const devPct = Number.isFinite(extras.livePrice) && last.close > 0 ? Math.abs(extras.livePrice / last.close - 1) * 100 : null;
+    if (devPct !== null && devPct > 2) { issues.push('اختلاف قیمت لحظه‌ای با کندل بسته ' + devPct.toFixed(2) + '٪ است؛ حرکت شدید یا داده ناهم‌زمان.'); bump('bad'); }
+    else if (devPct !== null && devPct > 0.5) { issues.push('اختلاف قیمت لحظه‌ای با کندل بسته ' + devPct.toFixed(2) + '٪ است.'); bump('warn'); }
+    let spreadPct = null;
+    if (extras.depth && extras.depth.ok && Number.isFinite(extras.depth.mid) && extras.depth.mid > 0) {
+      const bestBid = Math.max.apply(null, extras.depth.bids.map(function (r) { return r[0]; }));
+      const bestAsk = Math.min.apply(null, extras.depth.asks.map(function (r) { return r[0]; }));
+      if (Number.isFinite(bestBid) && Number.isFinite(bestAsk) && bestAsk > bestBid) {
+        spreadPct = (bestAsk - bestBid) / ((bestAsk + bestBid) / 2) * 100;
+        if (spreadPct > 0.5) { issues.push('اسپرد Order Book ' + spreadPct.toFixed(2) + '٪ است؛ نقدینگی ضعیف.'); bump('warn'); }
+      }
+    }
+    return { level: level, issues: issues, stamps: { ageMin: Math.round(ageMin), gaps: gaps, maxGap: Math.round(maxGap), devPct: devPct, spreadPct: spreadPct } };
   }
 
   function buildAnalysis(symbol, data, extras) {
@@ -607,6 +642,9 @@
       signal: signal,
       score: evaluation.score,
       currentPrice: price,
+      candleCloseTime: ltf[ltf.length - 1].closeTime,
+      sanity: dataSanity(ltf, { livePrice: extras.livePrice, depth: dpt }),
+      livePrice: Number.isFinite(extras.livePrice) ? extras.livePrice : null,
       plan: plan,
       position: position,
       regime: regime,
@@ -662,6 +700,8 @@
       setStage('data', 'running', '۱ ساعت ✓');
       data['15m'] = await fetchKlines(symbol, '15m', 220);
       setStage('data', 'running', 'Funding / OI');
+      let livePrice = null;
+      try { const tick = await apiFetch('/fapi/v1/ticker/price?symbol=' + encodeURIComponent(symbol), { timeout: 8000, retries: 1 }); if (tick && Number(tick.price) > 0) livePrice = Number(tick.price); } catch (e) { livePrice = null; }
       const derivatives = await fetchDerivatives(symbol);
       setSource('klines', 'ok', 'کندل‌ها دریافت شد');
       setSource('derivatives', derivatives.ok ? 'ok' : 'bad', derivatives.ok ? 'Funding/OI دریافت شد' : 'ناموفق: ' + derivatives.notes.join(' | '));
@@ -697,7 +737,7 @@
       setStage('volume', 'done', 'پروفایل حجم');
 
       setStage('signal', 'running', 'اعمال فیلترها');
-      const result = buildAnalysis(symbol, data, { derivatives: derivatives, risk: getRiskSettings(), depth: depth, ratios: ratios.ok ? ratios : null });
+      const result = buildAnalysis(symbol, data, { derivatives: derivatives, risk: getRiskSettings(), depth: depth, ratios: ratios.ok ? ratios : null, livePrice: livePrice });
       state.analysis = result;
       setStage('signal', 'done', result.signal);
       renderResult(result);
