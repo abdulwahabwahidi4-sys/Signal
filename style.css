@@ -196,3 +196,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 
 .road-item.display .road-mark { background: var(--blue); }
 .road-item.display { border-color: rgba(61,123,255,.25); }
+
+.risk-grid select { width: 100%; }
+.bt-warn { margin: 0 0 10px; padding: 10px 28px 10px 12px; border: 1px solid rgba(255,189,74,.3); border-radius: 10px; background: rgba(255,189,74,.07); color: #ffd890; font-size: 11px; }
+@media (min-width: 641px) { #backtestCard .risk-grid { grid-template-columns: repeat(4, 1fr); } }

@@ -173,6 +173,31 @@
       </div>
     </section>
 
+    <section class="card" id="backtestCard">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Backtest</span>
+          <h3>بک‌تست تاریخی قواعد سیگنال</h3>
+        </div>
+        <span class="badge idle">شبیه‌سازی گذشته</span>
+      </div>
+      <p class="all-market-desc">همان قواعد دکمه اصلی روی کندل‌های تاریخی بایننس اجرا می‌شود. ورود در کندل بعدی، حد ضرر پیش از هدف، کارمزد، slippage و Funding لحاظ می‌شود. فقط قواعدی را می‌سنجد که در تصمیم نقش دارند و نتیجه آن پیش‌بینی آینده نیست.</p>
+      <div class="risk-grid">
+        <label>تعداد ارز (بیشترین حجم)<select id="btSymbols"><option value="3">3</option><option value="5">5</option><option value="10">10</option></select></label>
+        <label>بازه (روز)<select id="btDays"><option value="14">14</option><option value="30" selected>30</option><option value="45">45</option></select></label>
+        <label>کارمزد taker (%)<input id="btFee" type="number" inputmode="decimal" step="0.001" min="0" value="0.05"></label>
+        <label>Slippage (%)<input id="btSlip" type="number" inputmode="decimal" step="0.001" min="0" value="0.02"></label>
+      </div>
+      <div class="all-actions" style="margin-top:12px">
+        <button id="btRunBtn" class="secondary-btn" type="button">اجرای بک‌تست</button>
+        <button id="btStopBtn" class="ghost-btn" type="button" disabled>توقف</button>
+        <button id="btCsvBtn" class="ghost-btn" type="button" disabled>دانلود CSV</button>
+        <span id="btStatus" class="scan-status">آماده.</span>
+      </div>
+      <div class="progress-track all-progress"><div id="btBar" class="progress-bar"></div></div>
+      <div id="btResults" class="hidden" style="margin-top:14px"></div>
+    </section>
+
     <section class="card">
       <div class="section-head">
         <div>
@@ -193,11 +218,12 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v8.6.1</span>
+    <span id="appVersion">v8.7.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>
   <script defer src="./phase3-integrated.js"></script>
+  <script defer src="./backtest.js"></script>
   <script defer src="./app.js"></script>
 </body>
 </html>

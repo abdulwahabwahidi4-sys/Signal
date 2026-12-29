@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.1';
+  const VERSION = '8.7.0';
   const API_ROOT = 'https://fapi.binance.com';
   const TIMEOUT_MS = 10000;
   const state = {
@@ -204,6 +204,11 @@
 
   function normalizeKlines(rows) {
     if (!Array.isArray(rows) || rows.length < 50) return [];
+    return parseKlines(rows);
+  }
+
+  function parseKlines(rows) {
+    if (!Array.isArray(rows)) return [];
     const now = Date.now();
     return rows.map(function (row) {
       return {
@@ -857,8 +862,8 @@
     ['حفاظت Drawdown', 'dev'],
     ['ممنوعیت رویدادهای اقتصادی', 'dev'],
     ['حفاظت نقدینگی بازار', 'partial'],
-    ['بک‌تست تاریخی', 'dev'],
-    ['Walk-forward / Out-of-sample', 'dev'],
+    ['بک‌تست تاریخی', 'partial'],
+    ['Walk-forward / Out-of-sample', 'partial'],
     ['Paper Trading', 'dev'],
     ['کالیبراسیون و یادگیری مدل', 'dev'],
     ['داشبورد، هشدار، ژورنال و عملیات', 'partial']
@@ -953,6 +958,10 @@
     runAnalysis: runAnalysis,
     scanAllMarkets: scanAllMarkets,
     checkConnection: checkConnection,
+    apiFetch: apiFetch,
+    parseKlines: parseKlines,
+    buildAnalysis: buildAnalysis,
+    delay: delay,
     getState: function () { return JSON.parse(JSON.stringify({ version: state.connection, running: state.running })); }
   });
 })();
