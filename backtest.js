@@ -121,6 +121,7 @@
           lastClosedIdx(h1, t0) + 1 >= o.minH1 && i + 1 >= o.minM15) break;
       i++;
     }
+    var i0 = i;
     while (i < m15.length - 2) {
       if (hooks && hooks.cancelled && hooks.cancelled()) throw new Error('cancelled');
       var t = m15[i].closeTime;
@@ -131,7 +132,7 @@
       if (res && (res.signal === 'LONG' || res.signal === 'SHORT') && res.plan && res.plan.ok && res.plan.risk > 0) {
         var tr = execute(symbol, res, i, m15, funding, o);
         if (tr === null) { unfinished++; }
-        else { trades.push(tr.record); i = tr.exitIdx; }
+        else { trades.push(tr.record); i = i0 + (Math.floor((tr.exitIdx - i0) / o.step)) * o.step; }
       }
       i += o.step;
       if (decisions % 20 === 0) { await yieldUi(); if (hooks && hooks.onStep) hooks.onStep(i / m15.length); }
