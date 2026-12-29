@@ -103,6 +103,25 @@
       <p class="hint">این مقادیر فقط برای محاسبه حجم پوزیشن و راهنمای اهرم استفاده می‌شوند. هیچ معامله‌ای ثبت نمی‌شود.</p>
     </section>
 
+    <section class="card" aria-labelledby="srcTitle">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Data Sources</span>
+          <h3 id="srcTitle">وضعیت منابع داده</h3>
+        </div>
+      </div>
+      <ul class="src-list">
+        <li id="src-connection" data-state="idle"><i></i><b>اتصال بایننس (ping/time)</b><span class="src-text">هنوز بررسی نشده</span></li>
+        <li id="src-ticker" data-state="idle"><i></i><b>اسکنر بازار (ticker)</b><span class="src-text">هنوز بررسی نشده</span></li>
+        <li id="src-klines" data-state="idle"><i></i><b>کندل‌ها (۱D/۴H/۱H/۱۵M)</b><span class="src-text">با اجرای تحلیل بررسی می‌شود</span></li>
+        <li id="src-derivatives" data-state="idle"><i></i><b>Funding و Open Interest</b><span class="src-text">با اجرای تحلیل بررسی می‌شود</span></li>
+        <li id="src-orderbook" data-state="idle"><i></i><b>Order Book</b><span class="src-text">با اجرای تحلیل بررسی می‌شود</span></li>
+        <li id="src-ratios" data-state="idle"><i></i><b>Long/Short Ratio</b><span class="src-text">با اجرای تحلیل بررسی می‌شود</span></li>
+        <li id="src-news" data-state="na"><i></i><b>اخبار و تقویم اقتصادی</b><span class="src-text">ساخته نشده؛ منبع و کلید بیرونی لازم است</span></li>
+        <li id="src-coinglass" data-state="na"><i></i><b>CoinGlass / Liquidation Heatmap</b><span class="src-text">ساخته نشده؛ اشتراک و کلید API لازم است</span></li>
+      </ul>
+    </section>
+
     <section class="card progress-card" aria-labelledby="progressTitle">
       <div class="section-head">
         <div>
@@ -187,6 +206,7 @@
         <label>بازه (روز)<select id="btDays"><option value="14">14</option><option value="30" selected>30</option><option value="45">45</option></select></label>
         <label>کارمزد taker (%)<input id="btFee" type="number" inputmode="decimal" step="0.001" min="0" value="0.05"></label>
         <label>Slippage (%)<input id="btSlip" type="number" inputmode="decimal" step="0.001" min="0" value="0.02"></label>
+        <label>مقایسه فیلترهای نمایشی<select id="btCompare"><option value="1">بله</option><option value="0">خیر</option></select></label>
       </div>
       <div class="all-actions" style="margin-top:12px">
         <button id="btRunBtn" class="secondary-btn" type="button">اجرای بک‌تست</button>
@@ -218,7 +238,7 @@
 
   <footer>
     <span>AI Trading Pro V8 · Stability Edition</span>
-    <span id="appVersion">v8.7.0</span>
+    <span id="appVersion">v8.9.0</span>
   </footer>
 
   <script defer src="./phase2-structure.js"></script>

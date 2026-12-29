@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.7.0';
+  const VERSION = '8.9.0';
   const API_ROOT = 'https://fapi.binance.com';
   const TIMEOUT_MS = 10000;
   const state = {
@@ -191,11 +191,13 @@
       const time = await apiFetch('/fapi/v1/time', { timeout: 8000, retries: 1 });
       if (!time || !Number.isFinite(Number(time.serverTime))) throw new Error('زمان سرور بایننس معتبر نیست.');
       setConnection('ok', 'متصل به بایننس');
+      setSource('connection', 'ok', 'ping و زمان سرور تأیید شد');
       setStage('connection', 'done', 'اتصال تأیید شد');
       clearError();
       return true;
     } catch (error) {
       setConnection('bad', 'عدم اتصال');
+      setSource('connection', 'bad', 'ناموفق: ' + error.message);
       setStage('connection', 'error', 'اتصال ناموفق');
       if (!silent) showError('اتصال به Binance Futures برقرار نشد: ' + error.message + ' اگر از شبکه محدود استفاده می‌کنید، VPN یا شبکه دیگری را امتحان کنید.');
       return false;
@@ -214,7 +216,7 @@
       return {
         time: Number(row[0]), open: Number(row[1]), high: Number(row[2]),
         low: Number(row[3]), close: Number(row[4]), volume: Number(row[5]),
-        closeTime: Number(row[6])
+        closeTime: Number(row[6]), takerBuy: Number(row[9])
       };
     }).filter(function (c) {
       return [c.time, c.open, c.high, c.low, c.close, c.volume, c.closeTime].every(Number.isFinite)
@@ -256,6 +258,70 @@
     return out;
   }
 
+  function setSource(id, state, text) {
+    const el = $('src-' + id);
+    if (!el) return;
+    el.setAttribute('data-state', state);
+    const t = el.querySelector('.src-text');
+    if (t) t.textContent = text || '';
+  }
+
+  async function fetchDepth(symbol) {
+    const d = await apiFetch('/fapi/v1/depth?symbol=' + encodeURIComponent(symbol) + '&limit=500', { timeout: 10000, retries: 1 });
+    if (!d || !Array.isArray(d.bids) || !Array.isArray(d.asks)) throw new Error('Order Book نامعتبر است.');
+    const conv = function (rows) {
+      return rows.map(function (r) { return [Number(r[0]), Number(r[1])]; })
+        .filter(function (r) { return Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[0] > 0 && r[1] >= 0; });
+    };
+    const bids = conv(d.bids);
+    const asks = conv(d.asks);
+    if (!bids.length || !asks.length) throw new Error('Order Book خالی است.');
+    const mid = (bids[0][0] + asks[0][0]) / 2;
+    const covered = Math.min(mid - bids[bids.length - 1][0], asks[asks.length - 1][0] - mid) / mid;
+    const band = Math.min(0.005, covered);
+    if (!(band > 0)) throw new Error('عمق Order Book برای محاسبه کافی نیست.');
+    let bidN = 0, askN = 0, bidWall = null, askWall = null;
+    bids.forEach(function (r) {
+      if (r[0] >= mid * (1 - band)) {
+        const n = r[0] * r[1]; bidN += n;
+        if (!bidWall || n > bidWall.notional) bidWall = { price: r[0], notional: n };
+      }
+    });
+    asks.forEach(function (r) {
+      if (r[0] <= mid * (1 + band)) {
+        const n = r[0] * r[1]; askN += n;
+        if (!askWall || n > askWall.notional) askWall = { price: r[0], notional: n };
+      }
+    });
+    if (bidN + askN <= 0) throw new Error('حجم Order Book صفر است.');
+    return {
+      mid: mid, bandPct: band * 100, bidNotional: bidN, askNotional: askN,
+      imbalance: (bidN - askN) / (bidN + askN),
+      spreadBps: (asks[0][0] - bids[0][0]) / mid * 10000, bidWall: bidWall, askWall: askWall
+    };
+  }
+
+  async function fetchRatios(symbol) {
+    const enc = encodeURIComponent(symbol);
+    const out = { global: null, top: null, notes: [] };
+    try {
+      const g = await apiFetch('/futures/data/globalLongShortAccountRatio?symbol=' + enc + '&period=15m&limit=12', { timeout: 10000, retries: 1 });
+      if (Array.isArray(g) && g.length) {
+        const last = Number(g[g.length - 1].longShortRatio), first = Number(g[0].longShortRatio);
+        if (Number.isFinite(last) && last > 0) out.global = { ratio: last, change: Number.isFinite(first) && first > 0 ? (last - first) / first * 100 : null };
+      }
+    } catch (e) { out.notes.push('نسبت حساب‌ها: ' + e.message); }
+    try {
+      const t = await apiFetch('/futures/data/topLongShortPositionRatio?symbol=' + enc + '&period=15m&limit=12', { timeout: 10000, retries: 1 });
+      if (Array.isArray(t) && t.length) {
+        const last = Number(t[t.length - 1].longShortRatio);
+        if (Number.isFinite(last) && last > 0) out.top = { ratio: last };
+      }
+    } catch (e) { out.notes.push('نسبت پوزیشن تاپ‌ترید‌رها: ' + e.message); }
+    out.ok = !!(out.global || out.top);
+    return out;
+  }
+
   async function loadScanner(silent) {
     setStage('scan', 'running', 'دریافت بازار');
     try {
@@ -278,12 +344,14 @@
       state.lastScan = rows;
       renderScanner(rows);
       setStage('scan', 'done', rows.length + ' نماد');
+      setSource('ticker', 'ok', rows.length + ' نماد بارگذاری شد');
       setText('scannerMeta', rows.length + ' نماد فعال');
       const meta = $('scannerMeta');
       if (meta) meta.className = 'badge done';
       return rows;
     } catch (error) {
       setStage('scan', 'error', 'خطای اسکن');
+      setSource('ticker', 'bad', 'ناموفق');
       setText('scannerMeta', 'اسکنر در دسترس نیست');
       if (!silent) showError('اسکن بازار ناموفق بود: ' + error.message);
       return [];
@@ -352,7 +420,12 @@
       ['تغییر OI (≈۳ ساعت)', dv && dv.oiChangePct !== null && dv.oiChangePct !== undefined ? dv.oiChangePct.toFixed(1) + '٪' : '—'],
       ['POC', result.profile && result.profile.ok ? fmtPrice(result.profile.poc) : '—'],
       ['VAH / VAL', result.profile && result.profile.ok ? fmtPrice(result.profile.vah) + ' / ' + fmtPrice(result.profile.val) : '—'],
-      ['ساختار ۱۵M', result.structureLabel || '—']
+      ['ساختار ۱۵M', result.structureLabel || '—'],
+      ['[نمایشی] Delta ۲۰ کندل', result.flow && result.flow.ok ? (result.flow.deltaPct20 * 100).toFixed(1) + '٪ حجم · CVD ' + (result.flow.cvdTrend === 'rising' ? 'صعودی' : result.flow.cvdTrend === 'falling' ? 'نزولی' : 'ثابت') : '—'],
+      ['[نمایشی] Order Book', result.depth ? (result.depth.imbalance * 100).toFixed(0) + '٪ (±' + result.depth.bandPct.toFixed(2) + '٪) · اسپرد ' + result.depth.spreadBps.toFixed(1) + ' bps' : '—'],
+      ['[نمایشی] پریمیوم/دیسکانت', result.pd && result.pd.ok ? (result.pd.zone === 'premium' ? 'پریمیوم' : 'دیسکانت') + ' ' + result.pd.positionPct.toFixed(0) + '٪' : '—'],
+      ['[نمایشی] HVN / LVN', result.profile && result.profile.ok ? (result.profile.hvn.map(function (n) { return fmtPrice(n.price); }).join('، ') || '—') + ' / ' + (result.profile.lvn.map(function (n) { return fmtPrice(n.price); }).join('، ') || '—') : '—'],
+      ['[نمایشی] Long/Short حساب‌ها', result.ratios && result.ratios.global ? result.ratios.global.ratio.toFixed(2) + (result.ratios.top ? ' · تاپ‌تریدر ' + result.ratios.top.ratio.toFixed(2) : '') : '—']
     ];
     if (pos && pos.warnings && pos.warnings.length) {
       result.conflicting = safeArray(result.conflicting).concat(pos.warnings);
@@ -468,6 +541,35 @@
     if (ltfStructure.orderBlocks.length) support.push('بلوک سفارش احتمالی در ساختار ۱۵ دقیقه شناسایی شد.');
     if (ltfStructure.eqh.length || ltfStructure.eql.length) support.push('سطوح EQH/EQL برای نقدینگی شناسایی شد.');
 
+    const flow = p3.orderFlow(ltf);
+    const pd = p3.premiumDiscount(ltfStructure, price);
+    const dpt = extras.depth || null;
+    const rt = extras.ratios || null;
+    if (signal !== 'WAIT') {
+      const isLong = signal === 'LONG';
+      const tag = '[نمایشی، بدون اثر روی امتیاز] ';
+      if (flow.ok) {
+        if (flow.aggressive !== 'balanced') {
+          const buyers = flow.aggressive === 'buyers';
+          (buyers === isLong ? support : conflict).push(tag + (buyers ? 'خریدارهای تهاجمی' : 'فروشنده‌های تهاجمی') + ' در ۲۰ کندل اخیر غالب بوده‌اند (Delta ' + (flow.deltaPct20 * 100).toFixed(1) + '٪ از حجم).');
+        }
+        if (flow.divergence) ((flow.divergence.type === 'bullish') === isLong ? support : conflict).push(tag + 'واگرایی ' + (flow.divergence.type === 'bullish' ? 'صعودی' : 'نزولی') + ' CVD: ' + flow.divergence.note);
+        if (flow.absorption) ((flow.absorption.type === 'bullish') === isLong ? support : conflict).push(tag + 'جذب ' + (flow.absorption.type === 'bullish' ? 'صعودی' : 'نزولی') + ': ' + flow.absorption.note);
+      }
+      if (pd.ok) {
+        if (isLong && pd.zone === 'premium') conflict.push(tag + 'ورود لانگ در ناحیه پریمیوم دامنه نوسانی است (' + pd.positionPct.toFixed(0) + '٪ دامنه).');
+        else if (!isLong && pd.zone === 'discount') conflict.push(tag + 'ورود شورت در ناحیه دیسکانت دامنه نوسانی است (' + pd.positionPct.toFixed(0) + '٪ دامنه).');
+        else support.push(tag + 'ناحیه ' + (pd.zone === 'premium' ? 'پریمیوم' : 'دیسکانت') + ' با جهت سیگنال سازگار است.');
+      }
+      if (dpt && Math.abs(dpt.imbalance) > 0.15) {
+        ((dpt.imbalance > 0) === isLong ? support : conflict).push(tag + 'Order Book در ±' + dpt.bandPct.toFixed(2) + '٪ از قیمت به سمت ' + (dpt.imbalance > 0 ? 'خریداران' : 'فروشندگان') + ' نامتوازن است (' + (dpt.imbalance * 100).toFixed(0) + '٪؛ عکس‌برداری لحظه‌ای و قابل دست‌کاری).');
+      }
+      if (rt && rt.global) {
+        if (rt.global.ratio > 2 && isLong) conflict.push(tag + 'نسبت لانگ به شورت حساب‌ها ' + rt.global.ratio.toFixed(2) + ' است؛ ازدحام لانگ.');
+        else if (rt.global.ratio < 0.7 && !isLong) conflict.push(tag + 'نسبت لانگ به شورت حساب‌ها ' + rt.global.ratio.toFixed(2) + ' است؛ ازدحام شورت.');
+      }
+    }
+
     let plan = { ok: false };
     if (signal !== 'WAIT') {
       plan = p3.buildRiskPlan(signal, price, ltfInd.atr14, ltfStructure);
@@ -510,6 +612,10 @@
       regime: regime,
       marketDirection: marketDirection,
       derivatives: dv,
+      flow: flow,
+      pd: pd,
+      depth: dpt,
+      ratios: rt,
       summary: signal === 'WAIT' && reason === evaluation.reason ? evaluation.reason : reason,
       explanation: reason + ' این تصمیم از داده واقعی بایننس' + (d1 ? ' (۱ روز، ۴ ساعت، ۱ ساعت و ۱۵ دقیقه)' : ' (۴ ساعت، ۱ ساعت و ۱۵ دقیقه)') + ' و فیلترهای محافظه‌کارانه ساخته شده است. امتیاز قاعده‌محور است و احتمال موفقیت نیست.',
       supporting: support,
@@ -557,7 +663,15 @@
       data['15m'] = await fetchKlines(symbol, '15m', 220);
       setStage('data', 'running', 'Funding / OI');
       const derivatives = await fetchDerivatives(symbol);
-      setStage('data', 'done', '۴ تایم‌فریم + مشتقه');
+      setSource('klines', 'ok', 'کندل‌ها دریافت شد');
+      setSource('derivatives', derivatives.ok ? 'ok' : 'bad', derivatives.ok ? 'Funding/OI دریافت شد' : 'ناموفق: ' + derivatives.notes.join(' | '));
+      setStage('data', 'running', 'Order Book / Long-Short');
+      let depth = null;
+      try { depth = await fetchDepth(symbol); setSource('orderbook', 'ok', 'عکس‌برداری لحظه‌ای دریافت شد'); }
+      catch (e) { setSource('orderbook', 'bad', 'ناموفق: ' + e.message); }
+      const ratios = await fetchRatios(symbol);
+      setSource('ratios', ratios.ok ? 'ok' : 'bad', ratios.ok ? 'نسبت Long/Short دریافت شد' : 'ناموفق: ' + ratios.notes.join(' | '));
+      setStage('data', 'done', '۴ تایم‌فریم + مشتقه + عمق');
 
       setStage('indicators', 'running', 'محاسبه EMA/RSI/ATR');
       const p3 = window.AITPPhase3;
@@ -583,7 +697,7 @@
       setStage('volume', 'done', 'پروفایل حجم');
 
       setStage('signal', 'running', 'اعمال فیلترها');
-      const result = buildAnalysis(symbol, data, { derivatives: derivatives, risk: getRiskSettings() });
+      const result = buildAnalysis(symbol, data, { derivatives: derivatives, risk: getRiskSettings(), depth: depth, ratios: ratios.ok ? ratios : null });
       state.analysis = result;
       setStage('signal', 'done', result.signal);
       renderResult(result);
@@ -822,14 +936,14 @@
     ['Liquidity Sweep', 'active'],
     ['Power of Three / AMD', 'dev'],
     ['ICT پیشرفته', 'dev'],
-    ['تحلیل Order Book', 'dev'],
-    ['Order Book Imbalance', 'dev'],
+    ['تحلیل Order Book', 'display'],
+    ['Order Book Imbalance', 'display'],
     ['Footprint', 'dev'],
-    ['Bid/Ask Volume', 'dev'],
-    ['Delta', 'dev'],
-    ['CVD', 'dev'],
-    ['Absorption', 'dev'],
-    ['خریدار/فروشنده تهاجمی', 'dev'],
+    ['Bid/Ask Volume', 'display'],
+    ['Delta', 'display'],
+    ['CVD', 'display'],
+    ['Absorption', 'display'],
+    ['خریدار/فروشنده تهاجمی', 'display'],
     ['Open Interest', 'display'],
     ['Funding Rate', 'display'],
     ['Liquidation', 'dev'],
@@ -840,7 +954,7 @@
     ['هوش فعالیت نهنگ‌ها', 'dev'],
     ['Stop Hunt', 'dev'],
     ['رفتار Market Maker', 'dev'],
-    ['Divergence قیمت/حجم', 'dev'],
+    ['Divergence قیمت/حجم', 'display'],
     ['تشخیص سیگنال کاذب', 'dev'],
     ['اخبار زنده', 'dev'],
     ['Tokenomics و بنیادی', 'dev'],

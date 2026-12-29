@@ -200,3 +200,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .risk-grid select { width: 100%; }
 .bt-warn { margin: 0 0 10px; padding: 10px 28px 10px 12px; border: 1px solid rgba(255,189,74,.3); border-radius: 10px; background: rgba(255,189,74,.07); color: #ffd890; font-size: 11px; }
 @media (min-width: 641px) { #backtestCard .risk-grid { grid-template-columns: repeat(4, 1fr); } }
+
+.src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.src-list li { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: center; font-size: 11px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.02); }
+.src-list i { width: 8px; height: 8px; border-radius: 50%; background: #445b74; }
+.src-list li[data-state="ok"] i { background: var(--green); }
+.src-list li[data-state="bad"] i { background: var(--red); }
+.src-list li[data-state="na"] i { background: transparent; border: 1px solid #6b7f97; }
+.src-text { color: var(--muted); font-size: 10px; text-align: left; }
+@media (max-width: 640px) { .src-list li { grid-template-columns: auto 1fr; } .src-text { grid-column: 2; text-align: right; } }
+
+@media (min-width: 641px) { #backtestCard .risk-grid { grid-template-columns: repeat(5, 1fr); } }

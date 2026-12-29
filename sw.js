@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-trading-pro-v8-8.7.0';
+const CACHE_NAME = 'ai-trading-pro-v8-8.9.0';
 const APP_SHELL = [
   './', './index.html', './style.css', './app.js',
   './phase2-structure.js', './phase3-integrated.js', './backtest.js',

@@ -26,6 +26,44 @@
     return arr.slice(Math.max(0, k - n + 1), k + 1);
   }
 
+  var VARIANTS = [
+    { id: 'baseline', label: 'پایه (قواعد فعلی)' },
+    { id: 'cvd', label: '+ جهت CVD هم‌راستا' },
+    { id: 'div', label: '+ بدون واگرایی CVD مخالف' },
+    { id: 'pd', label: '+ بدون ورود در ناحیه نامناسب پریمیوم/دیسکانت' },
+    { id: 'norange', label: '+ حذف رژیم رنج' }
+  ];
+
+  function compact(res) {
+    if (!res) return null;
+    return {
+      signal: res.signal, score: res.score,
+      plan: res.plan ? { ok: res.plan.ok, risk: res.plan.risk } : { ok: false },
+      flow: res.flow && res.flow.ok ? { ok: true, cvdTrend: res.flow.cvdTrend, divergence: res.flow.divergence ? res.flow.divergence.type : null } : { ok: false },
+      pd: res.pd && res.pd.ok ? { ok: true, zone: res.pd.zone } : { ok: false },
+      regimeId: res.regime ? res.regime.id : null
+    };
+  }
+
+  function applyFilter(id, res) {
+    if (!res || (res.signal !== 'LONG' && res.signal !== 'SHORT') || id === 'baseline') return res;
+    var long = res.signal === 'LONG';
+    var veto = false;
+    if (id === 'cvd') veto = !!(res.flow && res.flow.ok && ((long && res.flow.cvdTrend === 'falling') || (!long && res.flow.cvdTrend === 'rising')));
+    else if (id === 'div') veto = !!(res.flow && res.flow.ok && ((long && res.flow.divergence === 'bearish') || (!long && res.flow.divergence === 'bullish')));
+    else if (id === 'pd') veto = !!(res.pd && res.pd.ok && ((long && res.pd.zone === 'premium') || (!long && res.pd.zone === 'discount')));
+    else if (id === 'norange') veto = res.regimeId === 'range';
+    return veto ? Object.assign({}, res, { signal: 'WAIT' }) : res;
+  }
+
+  function verdict(base, v) {
+    if (!v || !v.overall.n) return 'بدون معامله';
+    if (v.overall.n < 30) return 'نمونه کم';
+    var isOk = v.inSample.n > 0 && base.inSample.n > 0 && v.inSample.expectancyR > base.inSample.expectancyR;
+    var oosOk = v.outOfSample.n > 0 && base.outOfSample.n > 0 && v.outOfSample.expectancyR > base.outOfSample.expectancyR;
+    return isOk && oosOk ? 'بهتر از پایه در درون‌ و برون‌نمونه؛ نیازمند بازه طولانی‌تر' : 'شواهد کافی نیست';
+  }
+
   function wilson(w, n) {
     if (!n) return [NaN, NaN];
     var z = 1.96, p = w / n, d = 1 + z * z / n, c = p + z * z / (2 * n);
@@ -180,6 +218,8 @@
     var opts = { takerFee: params.takerFee, makerFee: params.makerFee, slippage: params.slippage };
     Object.keys(opts).forEach(function (k) { if (!(opts[k] >= 0)) delete opts[k]; });
     var symbols = params.symbols, per = {}, all = [], notes = [];
+    var variantTrades = {};
+    VARIANTS.forEach(function (v) { variantTrades[v.id] = []; });
     for (var s = 0; s < symbols.length; s++) {
       var sym = symbols[s];
       if (hooks.onStatus) hooks.onStatus('(' + (s + 1) + '/' + symbols.length + ') دریافت داده تاریخی ' + sym);
@@ -191,10 +231,26 @@
       var fundingIncluded = true;
       try { data.funding = await fetchFunding(sym, data.m15[0].time); } catch (e) { data.funding = []; fundingIncluded = false; notes.push('هزینه Funding برای ' + sym + ' محاسبه نشد.'); }
       if (hooks.onStatus) hooks.onStatus('(' + (s + 1) + '/' + symbols.length + ') شبیه‌سازی ' + sym);
-      var sim = await simulate(sym, data, Object.assign({}, opts, params.simOpts || {}), {
-        cancelled: hooks.cancelled,
-        onStep: function (f) { if (hooks.onProgress) hooks.onProgress((s + Math.min(1, f)) / symbols.length); }
-      });
+      var baseDecide = (params.simOpts && params.simOpts.decide) || function (sy, d) { return global.AITradingPro.buildAnalysis(sy, d, {}); };
+      var memo = {};
+      var memoDecide = function (sy, d, t) {
+        if (!Object.prototype.hasOwnProperty.call(memo, t)) {
+          try { memo[t] = compact(baseDecide(sy, d, t)); } catch (e) { memo[t] = { __err: e }; }
+        }
+        if (memo[t] && memo[t].__err) throw memo[t].__err;
+        return memo[t];
+      };
+      var ids = params.compare ? VARIANTS.map(function (v) { return v.id; }) : ['baseline'];
+      var sim = null;
+      for (var vi = 0; vi < ids.length; vi++) {
+        var vid = ids[vi];
+        var vs = await simulate(sym, data, Object.assign({}, opts, params.simOpts || {}, { decide: function (sy, d, t) { return applyFilter(vid, memoDecide(sy, d, t)); } }), {
+          cancelled: hooks.cancelled,
+          onStep: vid === 'baseline' ? function (f) { if (hooks.onProgress) hooks.onProgress((s + Math.min(1, f)) / symbols.length); } : null
+        });
+        variantTrades[vid] = variantTrades[vid].concat(vs.trades);
+        if (vid === 'baseline') sim = vs;
+      }
       sim.metrics = metrics(sim.trades);
       sim.fundingIncluded = fundingIncluded;
       sim.candles = { m15: data.m15.length, h1: data.h1.length, h4: data.h4.length, d1: data.d1.length };
@@ -202,11 +258,20 @@
       all = all.concat(sim.trades);
     }
     var sp = splitTrades(all);
+    var variants = null;
+    if (params.compare) {
+      variants = {};
+      VARIANTS.forEach(function (v) {
+        var vsp = splitTrades(variantTrades[v.id]);
+        variants[v.id] = { label: v.label, overall: metrics(variantTrades[v.id]), inSample: metrics(vsp.inSample), outOfSample: metrics(vsp.outOfSample) };
+      });
+      VARIANTS.forEach(function (v) { variants[v.id].verdict = v.id === 'baseline' ? '—' : verdict(variants.baseline, variants[v.id]); });
+    }
     var cfg = Object.assign({}, DEFAULTS, opts);
     return {
       config: { days: days, takerFee: cfg.takerFee, makerFee: cfg.makerFee, slippage: cfg.slippage, maxBars: cfg.maxBars, step: cfg.step, symbols: symbols },
       overall: metrics(all), inSample: metrics(sp.inSample), outOfSample: metrics(sp.outOfSample),
-      folds: sp.folds.map(metrics), perSymbol: per, trades: all, notes: notes, finishedAt: Date.now()
+      folds: sp.folds.map(metrics), variants: variants, perSymbol: per, trades: all, notes: notes, finishedAt: Date.now()
     };
   }
 
@@ -221,6 +286,18 @@
       num(m.totalR) + 'R</td><td>' + num(m.maxDrawdownR) + 'R</td><td>' + num(m.avgRealizedRR) + '</td><td>' + num(m.avgCostR, 3) + 'R</td></tr>';
   }
   var HEAD = '<thead><tr><th></th><th>معاملات</th><th>نرخ برد (بازه ۹۵٪)</th><th>Profit Factor</th><th>Expectancy (بازه ۹۵٪)</th><th>مجموع</th><th>Max DD</th><th>میانگین RR واقعی</th><th>هزینه/معامله</th></tr></thead>';
+
+  function compareHtml(r) {
+    if (!r.variants) return '';
+    var rows = Object.keys(r.variants).map(function (id) {
+      var v = r.variants[id];
+      return '<tr><td>' + v.label + '</td><td>' + (v.overall.n || 0) + '</td><td>' + (v.overall.n ? num(v.overall.expectancyR, 3) + 'R' : '—') + '</td><td>' + (v.overall.n ? (v.overall.profitFactor === null ? '∞' : num(v.overall.profitFactor)) : '—') +
+        '</td><td>' + (v.inSample.n ? num(v.inSample.expectancyR, 3) + 'R' : '—') + '</td><td>' + (v.outOfSample.n ? num(v.outOfSample.expectancyR, 3) + 'R' : '—') + '</td><td>' + v.verdict + '</td></tr>';
+    }).join('');
+    return '<h4 style="margin:14px 0 6px">مقایسه فیلترهای «فقط نمایشی» با قواعد پایه</h4>' +
+      '<div class="table-wrap"><table><thead><tr><th>سناریو</th><th>معاملات</th><th>Expectancy</th><th>PF</th><th>درون‌نمونه</th><th>برون‌نمونه</th><th>ارزیابی</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="fine-print">چهار فیلتر از پیش تعیین‌شده آزمایش شده‌اند و بهینه‌سازی نشده‌اند. با چند مقایسه هم‌زمان، احتمال یافتن بهبود تصادفی بالاست؛ بهبود فقط وقتی جدی گرفته شود که معاملات کافی باشد و در هر دو بخش دیده شود. ورود/خروج Order Book قابل بک‌تست نیست، چون عکس تاریخی آن موجود نیست.</p>';
+  }
 
   function render(r) {
     var box = $('btResults');
@@ -239,6 +316,7 @@
       (warn.length ? '<ul class="bt-warn">' + warn.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '') +
       '<div class="table-wrap"><table>' + HEAD + '<tbody>' + metricRow('کل', r.overall) + metricRow('درون‌نمونه (۶۰٪ اول)', r.inSample) + metricRow('برون‌نمونه (۴۰٪ آخر)', r.outOfSample) +
       r.folds.map(function (f, i) { return metricRow('بخش ' + (i + 1) + ' از ۳', f); }).join('') + '</tbody></table></div>' +
+      compareHtml(r) +
       '<h4 style="margin:14px 0 6px">عملکرد به تفکیک ارز</h4><div class="table-wrap"><table>' + HEAD + '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="fine-print">تایم‌فریم‌ها ثابت‌اند (۱D/۴H/۱H/۱۵M)؛ مقایسه عملکرد بین تایم‌فریم‌های مختلف در این نسخه پشتیبانی نمی‌شود. بازه: ' + r.config.days + ' روز. شمار معاملات هر ارز به فیلترهای محافظه‌کارانه بستگی دارد.</p>';
     box.classList.remove('hidden');
@@ -272,7 +350,8 @@
       if (!syms.length) throw new Error('نماد واجد شرایط پیدا نشد.');
       var res = await run({
         symbols: syms, days: Number($('btDays').value) || 30,
-        takerFee: Number($('btFee').value) / 100, slippage: Number($('btSlip').value) / 100, makerFee: 0.0002
+        takerFee: Number($('btFee').value) / 100, slippage: Number($('btSlip').value) / 100, makerFee: 0.0002,
+        compare: ($('btCompare') || { value: '0' }).value === '1'
       }, {
         cancelled: function () { return uiState.cancel; },
         onStatus: function (s) { if (status) status.textContent = s; },
@@ -303,5 +382,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
   }
 
-  global.AITPBacktest = Object.freeze({ version: '1.0.0', simulate: simulate, metrics: metrics, splitTrades: splitTrades, run: run, fetchRange: fetchRange, DEFAULTS: DEFAULTS });
+  global.AITPBacktest = Object.freeze({ version: '1.1.0', applyFilter: applyFilter, verdict: verdict, VARIANTS: VARIANTS, simulate: simulate, metrics: metrics, splitTrades: splitTrades, run: run, fetchRange: fetchRange, DEFAULTS: DEFAULTS });
 })(typeof window !== 'undefined' ? window : globalThis);
