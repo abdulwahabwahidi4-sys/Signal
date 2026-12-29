@@ -1,0 +1,6 @@
+{
+  "name": "AI Trading Pro V9",
+  "description": "Professional cryptocurrency market intelligence platform with live Binance Spot & USDT-M Futures data, SMC/ICT analysis, Order Flow, Volume Profile, AI Market Analyst, Risk Management, Trading Journal, and News.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
